@@ -720,7 +720,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 1 Dec 2026 &middot; 15:00</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 3 Dec 2026 &middot; 10:30</div></div>
 </div>
 </div>
 
@@ -3893,7 +3893,7 @@ async function gpSnapshot(){
 // ═══════════════════════════════════════════════════════════════
 // Becks 1 Dec: add a new glass type, add a sheet size, or add a supplier (incl. Misc) - without going into SharePoint
 // ═══════════════════════════════════════════════════════════════
-let GT=null;
+let GT=null,GTMONTH='';
 const GT_SUPS=['Pilkington','AGC','Saint-Gobain','Guardian','Misc'];
 const GT_SUF={'Pilkington':'PK','AGC':'AGC','Saint-Gobain':'SG','Guardian':'GU','Misc':'MI'};
 const gtKey=l=>String(l||'').replace(/\s*mm$/i,'').trim();
@@ -3910,15 +3910,20 @@ async function gtLoad(){
   glass.forEach(it=>{const code=String(g(it,'Item Code')||'').trim();if(!code)return;
     if(!types.has(code))types.set(code,{code,name:String(g(it,'Item Description')||'').trim(),items:[],active:false});
     const t=types.get(code);t.items.push(it);if(!/^no$/i.test(String(g(it,'Active')||'Yes').trim()))t.active=true;});
-  const list=[...types.values()].filter(t=>t.active).sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true}));
+  const list=[...types.values()].sort((a,b)=>a.name.localeCompare(b.name,'en',{numeric:true}));
   list.forEach(t=>{const it=t.items.find(x=>!/^no$/i.test(String(g(x,'Active')||'Yes').trim()))||t.items[0];
     t.sizes=[1,2,3].map(n=>({n,label:g(it,`Size ${n} Label`),m2:g(it,`Size ${n} m2`)})).filter(x=>x.label&&Number(x.m2)>0);
     t.sups=t.items.filter(x=>!/^no$/i.test(String(g(x,'Active')||'Yes').trim())).map(x=>String(g(x,'Supplier Name')||'').trim());
-    t.cat=String(g(it,'Category')||'').trim();t.order=Number(g(it,'Count Order'))||9999;t.tmpl=it;});
+    t.cat=String(g(it,'Category')||'').trim();t.order=Number(g(it,'Count Order'))||9999;t.tmpl=it;
+    t.counted=/^yes$/i.test(String(g(it,'Counted At Stocktake')||''));t.weekly=poCol('products','Weekly Check')?wkTruthy(g(it,'Weekly Check')):false;});
   const cats=[...new Set(GP_CAT_ORDER.concat(glass.map(it=>String(g(it,'Category')||'').trim()).filter(Boolean)))];
   const next=Math.max(0,...[...types.keys()].map(c=>{const m=c.match(/^GL-(\d+)$/i);return m?Number(m[1]):0;}))+1;
   const ord={};glass.forEach(it=>{const c=String(g(it,'Category')||'').trim(),o=Number(g(it,'Count Order'))||0;if(o<9000)ord[c]=Math.max(ord[c]||0,o);});
-  return{sizes:sz,types:list,cats,next,catOrder:ord,mode:GT&&GT.mode||'new'};
+  const counted={};
+  try{await loadMonths();const om=MONTHS[0];
+    if(om){GTMONTH=om.title;const L=await loadLines(om.title);Object.entries(L).forEach(([pid,x])=>{const code=pid.replace(/-[A-Z]+$/,'');[1,2,3].forEach(n=>{const q=LF(x,'Qty Size '+n);if(q){counted[code]=counted[code]||{};counted[code][n]=(counted[code][n]||0)+q;}});});}
+  }catch(e){if(e.message==='redirecting')throw e;}
+  return{sizes:sz,types:list,cats,next,catOrder:ord,counted,mode:GT&&GT.mode||'new'};
 }
 async function gtOpen(mode){
   try{busy('Loading glass types...');GT=await gtLoad();if(mode)GT.mode=mode;busy();gtRender();}
@@ -3929,7 +3934,8 @@ function gtRender(){
   gtClose();const m=GT.mode;
   const tab=(k,t)=>`<button type="button" class="po-tab${m===k?' on':''}" onclick="GT.mode='${k}';gtRender()">${t}</button>`;
   const supOpts=GT_SUPS.map(s=>`<option>${esc(s)}</option>`).join('');
-  const typeOpts=`<option value="">Choose the glass...</option>`+GT.types.map(t=>`<option value="${esc(t.code)}">${esc(t.name)}</option>`).join('');
+  const typeOpts=`<option value="">Choose the glass...</option>`+GT.types.filter(t=>t.active).map(t=>`<option value="${esc(t.code)}">${esc(t.name)}</option>`).join('');
+  const allOpts=`<option value="">Choose the glass...</option>`+GT.types.map(t=>`<option value="${esc(t.code)}">${esc(t.name)}${t.active?'':' (not in use)'}</option>`).join('');
   const sizeBox=(id,checked)=>GT.sizes.map(z=>`<label class="gt-chk"><input type="checkbox" name="${id}" value="${esc(z.k)}"${checked.includes(z.k)?' checked':''}> ${esc(z.k)} <span class="gp-sub">(${z.m2} m&sup2;)</span></label>`).join('');
   let body='';
   if(m==='new')body=`<div class="po-sub">For a glass we've never had before. It's added to SGP Products, ready to count and order.</div>
@@ -3943,20 +3949,33 @@ function gtRender(){
     <label class="gt-chk"><input type="checkbox" id="gt-week" checked> Put it on the weekly stock check</label>`;
   if(m==='size')body=`<div class="po-sub">Adds a sheet size to a glass that's already counted. It's added for every supplier of that glass. Each glass can have up to 3 sizes.</div>
     <div class="gt-grid"><label>Glass<select id="gt-type" class="po-in" onchange="gtSizeInfo()">${typeOpts}</select></label></div>
-    <div id="gt-sizeinfo" class="po-sub"></div><div class="gt-lab">Size to add</div><div class="gt-sizes">${GT.sizes.map(z=>`<label class="gt-chk"><input type="radio" name="gt-add" value="${esc(z.k)}"> ${esc(z.k)} <span class="gp-sub">(${z.m2} m&sup2;)</span></label>`).join('')}</div>`;
+    <div id="gt-sizeinfo" class="po-sub"></div><div id="gt-swap"></div><div class="gt-lab">Size to add</div><div class="gt-sizes">${GT.sizes.map(z=>`<label class="gt-chk"><input type="radio" name="gt-add" value="${esc(z.k)}"> ${esc(z.k)} <span class="gp-sub">(${z.m2} m&sup2;)</span></label>`).join('')}</div>`;
   if(m==='sup')body=`<div class="po-sub">Adds another supplier to a glass we already have, including Misc. It copies the sizes and settings from the existing supplier.</div>
     <div class="gt-grid"><label>Glass<select id="gt-type" class="po-in" onchange="gtSupInfo()">${typeOpts}</select></label>
     <label>Supplier<select id="gt-sup" class="po-in">${supOpts}</select></label>
     <label>Price &pound;/m&sup2;<input id="gt-price" class="po-in" type="number" step="0.01" min="0" placeholder="0.00"></label></div><div id="gt-supinfo" class="po-sub"></div>`;
+  
+  if(m==='edit')body=`<div class="po-sub">Rename a glass, or change whether it's counted. The change applies to every supplier of that glass, and counts already entered stay with it.</div>
+    <div class="gt-grid"><label>Glass<select id="gt-type" class="po-in" onchange="gtEditInfo()">${allOpts}</select></label></div><div id="gt-edit"></div>`;
   const d=document.createElement('div');d.id='gt-ov';d.className='gt-ov';
   d.innerHTML=`<div class="gt-box"><div class="db-h" style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">Glass types</h2><button type="button" class="po-btn" onclick="gtClose()">Close</button></div>
-    <div class="po-tabs" style="margin:12px 0">${tab('new','New glass')}${tab('size','Add a size')}${tab('sup','Add a supplier')}</div>${body}
+    <div class="po-tabs" style="margin:12px 0">${tab('new','New glass')}${tab('size','Add a size')}${tab('sup','Add a supplier')}${tab('edit','Rename or change')}</div>${body}
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button type="button" class="po-btn" onclick="gtClose()">Cancel</button><button type="button" class="po-btn pri" onclick="gtSave()">Save</button></div></div>`;
   document.body.appendChild(d);
 }
 function gtType(){const c=(document.getElementById('gt-type')||{}).value;return GT.types.find(t=>t.code===c)||null;}
-function gtSizeInfo(){const t=gtType(),e=document.getElementById('gt-sizeinfo');if(!e)return;
-  e.innerHTML=t?`Sizes now: <b>${t.sizes.map(x=>esc(gtKey(x.label))).join(', ')||'none'}</b>${t.sizes.length>=3?' &middot; <span style="color:#B42318">this glass already has 3 sizes</span>':''}`:'';}
+function gtSizeInfo(){const t=gtType(),e=document.getElementById('gt-sizeinfo'),w=document.getElementById('gt-swap');if(!e)return;
+  const c=t&&GT.counted[t.code]||{};
+  e.innerHTML=t?`Sizes now: <b>${t.sizes.map(x=>esc(gtKey(x.label))+(c[x.n]?` (${c[x.n]} counted in ${esc(GTMONTH)})`:'')).join(', ')||'none'}</b>`:'';
+  if(w)w.innerHTML=t&&t.sizes.length>=3?`<div class="gt-lab">This glass already has 3 sizes, the most it can have. Which one should the new size replace?</div><div class="gt-sizes">${t.sizes.map(x=>`<label class="gt-chk"><input type="radio" name="gt-rep" value="${x.n}"> ${esc(gtKey(x.label))}${c[x.n]?` <span style="color:#B42318">(${c[x.n]} sheets counted)</span>`:' <span class="gp-sub">(nothing counted)</span>'}</label>`).join('')}</div>`:'';}
+function gtEditInfo(){const t=gtType(),e=document.getElementById('gt-edit');if(!e)return;if(!t){e.innerHTML='';return;}
+  const g=d=>poGet(t.tmpl,'products',d);
+  e.innerHTML=`<div class="gt-grid"><label>Name<input id="gt-rename" class="po-in" value="${esc(t.name)}"></label></div>
+    <label class="gt-chk"><input type="checkbox" id="gt-e-active"${t.active?' checked':''}> In use (shows on the price list, counts and POs)</label>
+    <label class="gt-chk"><input type="checkbox" id="gt-e-month"${/^yes$/i.test(String(g('Counted At Stocktake')||''))?' checked':''}> Count it at the monthly stocktake</label>
+    ${poCol('products','Weekly Check')?`<label class="gt-chk"><input type="checkbox" id="gt-e-week"${wkTruthy(g('Weekly Check'))?' checked':''}> Put it on the weekly stock check</label>`:''}
+    <div class="po-sub">Suppliers: <b>${t.sups.map(esc).join(', ')||'none'}</b> &middot; sizes: <b>${t.sizes.map(x=>esc(gtKey(x.label))).join(', ')||'none yet'}</b></div>
+    ${t.sizes.length?'':`<div class="gt-lab">It has no sheet sizes yet, so it can't be counted. Tick the sizes it comes in (up to 3):</div><div class="gt-sizes">${GT.sizes.map(z=>`<label class="gt-chk"><input type="checkbox" name="gt-esz" value="${esc(z.k)}"${['6000','2550','2250'].includes(z.k)?' checked':''}> ${esc(z.k)} <span class="gp-sub">(${z.m2} m&sup2;)</span></label>`).join('')}</div>`}`;}
 function gtSupInfo(){const t=gtType(),e=document.getElementById('gt-supinfo');if(e)e.innerHTML=t?`Suppliers now: <b>${t.sups.map(esc).join(', ')}</b>`:'';}
 function gtSizeF(f,list){list.forEach((z,i)=>{poSet(f,'products',`Size ${i+1} Label`,z.label);poSet(f,'products',`Size ${i+1} m2`,z.m2);});}
 async function gtSave(){
@@ -3990,11 +4009,14 @@ async function gtSave(){
       const t=gtType(),r=document.querySelector('input[name="gt-add"]:checked');
       if(!t){alert('Choose the glass.');return;}if(!r){alert('Choose the size to add.');return;}
       if(t.sizes.some(x=>gtKey(x.label)===r.value)){alert(`${t.name} already has the ${r.value} size.`);return;}
-      if(t.sizes.length>=3){alert(`${t.name} already has 3 sizes (${t.sizes.map(x=>gtKey(x.label)).join(', ')}), which is the most a glass can have.`);return;}
-      const z=GT.sizes.find(x=>x.k===r.value),n=t.sizes.length+1;
+      let n=t.sizes.length+1,swap=null;
+      if(t.sizes.length>=3){const rr=document.querySelector('input[name="gt-rep"]:checked');if(!rr){alert(`${t.name} already has 3 sizes. Choose which one the ${r.value} should replace.`);return;}
+        n=Number(rr.value);swap=t.sizes.find(x=>x.n===n);const q=(GT.counted[t.code]||{})[n]||0;
+        if(q&&!confirm(`${q} sheet${q===1?' is':'s are'} already counted as ${gtKey(swap.label)} for ${t.name} in ${GTMONTH}.\n\nIf you carry on, ${q===1?'it':'they'} will show as ${r.value} instead. Only do this if ${q===1?'it was':'they were'} really ${r.value} (or you'll correct the count straight after).\n\nReplace ${gtKey(swap.label)} with ${r.value}?`))return;}
+      const z=GT.sizes.find(x=>x.k===r.value);
       // the new size always goes in the next empty slot, so counts already entered stay against the right sizes
       t.items.forEach(it=>{const f={};poSet(f,'products',`Size ${n} Label`,z.label);poSet(f,'products',`Size ${n} m2`,z.m2);reqs.push({method:'PATCH',url:url(it.id),body:f});});
-      msg=`${r.value} added to ${t.name} (${t.items.length} supplier row${t.items.length===1?'':'s'}). Its count boxes now show on the stocktake.`;
+      msg=swap?`${t.name}: ${gtKey(swap.label)} replaced with ${r.value}. Check the counts for this glass on the stocktake.`:`${r.value} added to ${t.name} (${t.items.length} supplier row${t.items.length===1?'':'s'}). Its count boxes now show on the stocktake.`;
     }
     if(GT.mode==='sup'){
       const t=gtType(),sup=v('gt-sup'),price=Number(v('gt-price'));
@@ -4006,6 +4028,28 @@ async function gtSave(){
       if(ex){const f={};poSet(f,'products','Active','Yes');poSet(f,'products','Last Price',price);reqs.push({method:'PATCH',url:url(ex.id),body:f});}
       else reqs.push({method:'POST',url:`/sites/${SITE}/lists/${LISTS.products}/items`,body:{fields:newRow(t.name,t.code,sup,price,Number(g('Thickness mm'))||0,t.cat,t.sizes.map(x=>({label:x.label,m2:x.m2})),/^yes$/i.test(String(g('Counted At Stocktake')||'')),poCol('products','Weekly Check')?wkTruthy(g('Weekly Check')):false,t.order)}});
       msg=`${sup} added to ${t.name} at £${price.toFixed(2)}/m². Anything already counted against ${sup} for this glass now has a price.`;
+    }
+    if(GT.mode==='edit'){
+      const t=gtType();if(!t){alert('Choose the glass.');return;}
+      const name=v('gt-rename'),act=document.getElementById('gt-e-active').checked,mon=document.getElementById('gt-e-month').checked,we=document.getElementById('gt-e-week');
+      if(!name){alert('The name can\'t be blank.');return;}
+      if(name.toLowerCase()!==t.name.toLowerCase()&&GT.types.some(x=>x.code!==t.code&&x.name.toLowerCase()===name.toLowerCase())){alert(`There's already a glass called "${name}".`);return;}
+      const esz=t.sizes.length?[]:[...document.querySelectorAll('input[name="gt-esz"]:checked')].map(e=>GT.sizes.find(z=>z.k===e.value));
+      if(!t.sizes.length&&mon&&!esz.length){alert('Tick at least one sheet size, or it can\'t be counted.');return;}
+      if(esz.length>3){alert('Tick up to 3 sheet sizes.');return;}
+      const changes=[];if(name!==t.name)changes.push(`renamed to ${name}`);if(esz.length)changes.push('sizes '+esz.map(z=>z.k).join(', '));
+      t.items.forEach(it=>{const f={},gi=d=>poGet(it,'products',d);
+        if(name!==t.name)poSet(f,'products','Item Description',name);
+        const wasAct=!/^no$/i.test(String(gi('Active')||'Yes').trim());
+        if(act&&!t.active)poSet(f,'products','Active','Yes');      // brings back a glass that was switched off
+        if(!act&&wasAct)poSet(f,'products','Active','No');
+        if(/^yes$/i.test(String(gi('Counted At Stocktake')||''))!==mon)poSet(f,'products','Counted At Stocktake',mon?'Yes':'No');
+        if(we&&wkTruthy(gi('Weekly Check'))!==we.checked)poSet(f,'products','Weekly Check',we.checked);
+        if(esz.length)gtSizeF(f,esz);
+        if(Object.keys(f).length)reqs.push({method:'PATCH',url:url(it.id),body:f});});
+      if(!reqs.length){alert('Nothing has changed.');return;}
+      if(act!==t.active)changes.push(act?'back in use':'switched off (kept in SharePoint, so past counts are safe)');
+      msg=`${t.name}: saved${changes.length?' - '+changes.join(', '):''}.`;
     }
     busy('Saving...');const fails=[];await runBatch(reqs,fails);busy();
     if(fails.length){alert('Could not save:\n\n'+fails.map(f=>f.msg).join('\n'));return;}
