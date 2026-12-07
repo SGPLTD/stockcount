@@ -720,7 +720,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 7 Dec 2026 &middot; 14:15</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 7 Dec 2026 &middot; 14:55</div></div>
 </div>
 </div>
 
@@ -4150,12 +4150,12 @@ function gtRender(){
     <label>Group<select id="gt-cat" class="po-in">${GT.cats.map(c=>`<option${c==='Mirror'?' selected':''}>${esc(c)}</option>`).join('')}</select></label>
     <label>Supplier<select id="gt-sup" class="po-in">${supOpts}</select></label>
     <label>Price &pound;/m&sup2;<input id="gt-price" class="po-in" type="number" step="0.01" min="0" placeholder="0.00"></label></div>
-    <div class="gt-lab">Sheet sizes counted (up to 3)</div><div class="gt-sizes">${sizeBox('gt-sz',['6000','2550','2250'])}</div>
+    <div class="gt-lab">Sheet sizes counted (up to 3)</div><div class="gt-sizes">${sizeBox('gt-sz',['6000','2550','2250'])}${gtOther('gt-sz','checkbox')}</div>
     <label class="gt-chk"><input type="checkbox" id="gt-month" checked> Count it at the monthly stocktake</label>
     <label class="gt-chk"><input type="checkbox" id="gt-week" checked> Put it on the weekly stock check</label>`;
   if(m==='size')body=`<div class="po-sub">Adds a sheet size to a glass that's already counted. It's added for every supplier of that glass. Each glass can have up to 3 sizes.</div>
     <div class="gt-grid"><label>Glass<select id="gt-type" class="po-in" onchange="gtSizeInfo()">${typeOpts}</select></label></div>
-    <div id="gt-sizeinfo" class="po-sub"></div><div id="gt-swap"></div><div class="gt-lab">Size to add</div><div class="gt-sizes">${GT.sizes.map(z=>`<label class="gt-chk"><input type="radio" name="gt-add" value="${esc(z.k)}"> ${esc(z.k)} <span class="gp-sub">(${z.m2} m&sup2;)</span></label>`).join('')}</div>`;
+    <div id="gt-sizeinfo" class="po-sub"></div><div id="gt-swap"></div><div class="gt-lab">Size to add</div><div class="gt-sizes">${GT.sizes.map(z=>`<label class="gt-chk"><input type="radio" name="gt-add" value="${esc(z.k)}"> ${esc(z.k)} <span class="gp-sub">(${z.m2} m&sup2;)</span></label>`).join('')}${gtOther('gt-add','radio')}</div>`;
   if(m==='sup')body=`<div class="po-sub">Adds another supplier to a glass we already have, including Misc. It copies the sizes and settings from the existing supplier.</div>
     <div class="gt-grid"><label>Glass<select id="gt-type" class="po-in" onchange="gtSupInfo()">${typeOpts}</select></label>
     <label>Supplier<select id="gt-sup" class="po-in">${supOpts}</select></label>
@@ -4168,6 +4168,19 @@ function gtRender(){
     <div class="po-tabs" style="margin:12px 0">${tab('new','New glass')}${tab('size','Add a size')}${tab('sup','Add a supplier')}${tab('edit','Rename or change')}</div>${body}
     <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><button type="button" class="po-btn" onclick="gtClose()">Cancel</button><button type="button" class="po-btn pri" onclick="gtSave()">Save</button></div></div>`;
   document.body.appendChild(d);
+}
+// Becks 7 Dec: any size, e.g. 1170 x 1200 for Selekt, or 4500 x 3210 when no glass has 4500 any more
+const gtOther=(name,type)=>`<label class="gt-chk gt-other"><input type="${type}" name="${name}" value="__other" id="${name}-o"> Other size:
+  <input id="${name}-w" class="po-in gt-dim" type="number" min="1" placeholder="width" oninput="document.getElementById('${name}-o').checked=true;gtOtherM2('${name}')"> x
+  <input id="${name}-h" class="po-in gt-dim" type="number" min="1" value="3210" oninput="document.getElementById('${name}-o').checked=true;gtOtherM2('${name}')"> mm <span class="gp-sub" id="${name}-m2"></span></label>`;
+function gtOtherM2(name){const w=Number(document.getElementById(name+'-w').value),h=Number(document.getElementById(name+'-h').value),e=document.getElementById(name+'-m2');
+  if(e)e.textContent=w>0&&h>0?`(${Math.round(w*h/1e6*10000)/10000} m²)`:'';}
+// reads the other size; returns null and says why if it's not filled in properly
+function gtOtherSize(name){
+  const w=Math.round(Number(document.getElementById(name+'-w').value)),h=Math.round(Number(document.getElementById(name+'-h').value));
+  if(!(w>0&&h>0)){alert('Put in the width and height of the other size, in mm.');return null;}
+  const mm=GT.sizes.some(z=>/mm$/i.test(z.label));
+  return{k:String(w),label:w+(mm?'mm':''),m2:Math.round(w*h/1e6*10000)/10000,h};
 }
 function gtType(){const c=(document.getElementById('gt-type')||{}).value;return GT.types.find(t=>t.code===c)||null;}
 function gtSizeInfo(){const t=gtType(),e=document.getElementById('gt-sizeinfo'),w=document.getElementById('gt-swap');if(!e)return;
@@ -4201,7 +4214,8 @@ async function gtSave(){
   try{
     if(GT.mode==='new'){
       const name=v('gt-name'),th=Number(v('gt-th')),cat=v('gt-cat'),sup=v('gt-sup'),price=Number(v('gt-price'));
-      const sizes=[...document.querySelectorAll('input[name="gt-sz"]:checked')].map(e=>GT.sizes.find(z=>z.k===e.value));
+      const sizes=[...document.querySelectorAll('input[name="gt-sz"]:checked')].filter(e=>e.value!=='__other').map(e=>GT.sizes.find(z=>z.k===e.value));
+      if(document.getElementById('gt-sz-o').checked){const o=gtOtherSize('gt-sz');if(!o)return;if(sizes.some(z=>z.k===o.k)){alert(`You've ticked ${o.k} twice.`);return;}sizes.push(o);}
       if(!name){alert('Give the glass a name.');return;}
       if(GT.types.some(t=>t.name.toLowerCase()===name.toLowerCase())){alert(`"${name}" is already a glass type. To add a supplier or a size to it, use the other tabs.`);return;}
       if(!(th>0)){alert('Put in the thickness in mm.');return;}
@@ -4212,14 +4226,15 @@ async function gtSave(){
       msg=`${name} (${sup}, £${price.toFixed(2)}/m², sizes ${sizes.map(z=>z.k).join(', ')}) added.`+(document.getElementById('gt-month').checked?' It shows on the monthly stocktake straight away, including the month that\'s open now.':'');
     }
     if(GT.mode==='size'){
-      const t=gtType(),r=document.querySelector('input[name="gt-add"]:checked');
+      const t=gtType();let r=document.querySelector('input[name="gt-add"]:checked');
+      let other=null;if(r&&r.value==='__other'){other=gtOtherSize('gt-add');if(!other)return;r={value:other.k};}
       if(!t){alert('Choose the glass.');return;}if(!r){alert('Choose the size to add.');return;}
       if(t.sizes.some(x=>gtKey(x.label)===r.value)){alert(`${t.name} already has the ${r.value} size.`);return;}
       let n=t.sizes.length+1,swap=null;
       if(t.sizes.length>=3){const rr=document.querySelector('input[name="gt-rep"]:checked');if(!rr){alert(`${t.name} already has 3 sizes. Choose which one the ${r.value} should replace.`);return;}
         n=Number(rr.value);swap=t.sizes.find(x=>x.n===n);const q=(GT.counted[t.code]||{})[n]||0;
         if(q&&!confirm(`${q} sheet${q===1?' is':'s are'} already counted as ${gtKey(swap.label)} for ${t.name} in ${GTMONTH}.\n\nIf you carry on, ${q===1?'it':'they'} will show as ${r.value} instead. Only do this if ${q===1?'it was':'they were'} really ${r.value} (or you'll correct the count straight after).\n\nReplace ${gtKey(swap.label)} with ${r.value}?`))return;}
-      const z=GT.sizes.find(x=>x.k===r.value);
+      const z=other||GT.sizes.find(x=>x.k===r.value);
       // the new size always goes in the next empty slot, so counts already entered stay against the right sizes
       t.items.forEach(it=>{const f={};poSet(f,'products',`Size ${n} Label`,z.label);poSet(f,'products',`Size ${n} m2`,z.m2);reqs.push({method:'PATCH',url:url(it.id),body:f});});
       msg=swap?`${t.name}: ${gtKey(swap.label)} replaced with ${r.value}. Check the counts for this glass on the stocktake.`:`${r.value} added to ${t.name} (${t.items.length} supplier row${t.items.length===1?'':'s'}). Its count boxes now show on the stocktake.`;
@@ -4271,6 +4286,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .gt-lab{font-size:.8rem;font-weight:600;color:#3A4556;margin:10px 0 6px;}
 .gt-sizes{display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:10px;}
 .gt-chk{display:flex;align-items:center;gap:6px;font-size:.88rem;margin:4px 0;cursor:pointer;}
+.gt-other{flex-basis:100%;flex-wrap:wrap;}
+.gt-dim{width:90px!important;padding:6px 8px!important;}
 @media (max-width:560px){.gt-grid{grid-template-columns:1fr;}}
 </style>`);
 
