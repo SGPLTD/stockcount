@@ -708,8 +708,8 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="mode-group office-group"><div class="mode-gh">Office</div>
   <div class="mode-cards three">
-    <div class="mode-card dash" onclick="startDash()">
-      <span class="ms-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span><span class="ms-txt"><span class="mode-title">Dashboard</span><span class="mode-desc">Stock search, deliveries due, approvals, low stock and spend</span></span><span class="ms-go">&#8250;</span>
+    <div class="mode-card dash" onclick="startStockCheck()">
+      <span class="ms-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span><span class="ms-txt"><span class="mode-title">Stock check</span><span class="mode-desc">What we have in stock, and what it costs</span></span><span class="ms-go">&#8250;</span>
     </div>
     <div class="mode-card po" onclick="startPO()">
       <span class="ms-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2.2l2.3 11.2a1.5 1.5 0 0 0 1.5 1.2h8.2a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6.1"/><circle cx="9.5" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg></span><span class="ms-txt"><span class="mode-title">Purchasing</span><span class="mode-desc">Purchase orders, glass and consumable prices, deliveries calendar</span></span><span class="ms-go">&#8250;</span>
@@ -720,7 +720,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 3 Dec 2026 &middot; 10:30</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 7 Dec 2026 &middot; 12:30</div></div>
 </div>
 </div>
 
@@ -1319,7 +1319,7 @@ async function initAuth(){
     if(hm){sessionStorage.setItem('sgp-open-po',hm[1]);history.replaceState(null,'',location.pathname+location.search);if(account){startPO(hm[1]);return;}sessionStorage.setItem('sgp-start','po:'+hm[1]);pca.loginRedirect({scopes:SCOPES});return;}
     const op=sessionStorage.getItem('sgp-open-po');if(account&&op){sessionStorage.removeItem('sgp-start');startPO(op);return;}
     const st=sessionStorage.getItem('sgp-start');if(account&&st){sessionStorage.removeItem('sgp-start');
-      if(st==='report')startReport();else if(st==='weekly')wkStart();else if(st==='wks')wkSetup();else if(st==='dash')startDash();else if(st.startsWith('po'))startPO(st.split(':')[1]);else startMonthly();}
+      if(st==='report')startReport();else if(st==='weekly')wkStart();else if(st==='wks')wkSetup();else if(st==='dash')startDash();else if(st==='stock')startStockCheck();else if(st.startsWith('po'))startPO(st.split(':')[1]);else startMonthly();}
   }catch(e){console.error(e);}
 }
 function showAccount(){
@@ -1333,7 +1333,7 @@ async function getToken(scopes){
   if(scopes){try{return (await pca.acquireTokenSilent({scopes,account})).accessToken;}catch(e){if(window.__mailTok)return window.__mailTok;throw new Error('No permission to send email yet ('+(e.errorCode||e.message||'unknown')+'). Use the Test email button to fix it.');}}
   try{return (await pca.acquireTokenSilent({scopes:SCOPES,account})).accessToken;}
   catch(e){const vis=id=>{const el=document.getElementById(id);return el&&!el.classList.contains('hidden');};
-    sessionStorage.setItem('sgp-start',vis('weekly-app')?'weekly':vis('wks-app')?'wks':vis('dash-app')?'dash':vis('po-app')?'po':vis('report-app')?'report':'monthly');await pca.acquireTokenRedirect({scopes:SCOPES,account});throw new Error('redirecting');}
+    sessionStorage.setItem('sgp-start',vis('weekly-app')?'weekly':vis('wks-app')?'wks':vis('dash-app')?((typeof DB2!=='undefined'&&DB2&&DB2.mode==='stock')?'stock':'dash'):vis('po-app')?'po':vis('report-app')?'report':'monthly');await pca.acquireTokenRedirect({scopes:SCOPES,account});throw new Error('redirecting');}
 }
 
 // ── Graph helpers ─────────────────────────────────────────────
@@ -2327,7 +2327,7 @@ function poHome(tab){
     .po-tile{display:flex;gap:14px;align-items:center;text-align:left;padding:18px 16px;border:1px solid #dfe5ee;border-radius:12px;background:#fff;cursor:pointer;font:inherit;color:inherit;box-shadow:0 1px 2px rgba(0,0,0,.04)}
     .po-tile:hover{border-color:var(--teal);box-shadow:0 2px 8px rgba(0,0,0,.08)}.po-tile b{display:block;font-size:16px;margin-bottom:2px}.po-tile-ic{font-size:28px;line-height:1}
     .po-sect{font-size:18px;font-weight:700;margin:0 0 10px}</style>
-    <div class="po-tiles">${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M8 13.5h2M14 13.5h2M8 17h2"/></svg></span>','Deliveries calendar','What\'s due in, and when','poCal()')}${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h16v18H4z"/><path d="M8 7l3-3M8 12l7-7M8 17l8-8"/></svg></span>','Glass prices','Compare suppliers, update price lists','gpStart()')}${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg></span>','Consumable prices','Every consumable and its current price','cpStart()')}</div>
+    <div class="po-tiles">${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span>','Overview','Deliveries due, low stock, spend and price changes','startDash()')}${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M8 13.5h2M14 13.5h2M8 17h2"/></svg></span>','Deliveries calendar','What\'s due in, and when','poCal()')}${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h16v18H4z"/><path d="M8 7l3-3M8 12l7-7M8 17l8-8"/></svg></span>','Glass prices','Compare suppliers, update price lists','gpStart()')}${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg></span>','Consumable prices','Every consumable and its current price','cpStart()')}</div>
     <div class="po-sect">Purchase orders</div>
     <div class="po-top"><div class="po-tabs">${t('waiting','Waiting for me',waiting.length)}${t('mine','Raised by me')}${t('all','All POs')}</div>
     <div style="display:flex;gap:8px"><button type="button" class="po-btn" onclick="poTestMail()">Test email</button><button type="button" class="po-btn pri" onclick="poNew()">+ New PO</button></div></div>`;
@@ -2815,7 +2815,7 @@ async function startDash(){
     const g=(it,d)=>poGet(it,'products',d);
     const products=prods.map(it=>({itemId:it.id,newSilver:poCol('products','New Silver Surcharge')?g(it,'New Silver Surcharge'):null,pid:String(g(it,'Product ID')||'').trim(),code:String(g(it,'Item Code')||'').trim(),name:String(g(it,'Item Description')||'').trim(),
       type:String(g(it,'Stock Type')||''),cat:String(g(it,'Category')||''),supplier:String(g(it,'Supplier Name')||'').trim(),
-      price:Number(g(it,'Last Price'))||0,cur:String(g(it,'Currency')||'GBP').toUpperCase(),unit:String(g(it,'Unit')||''),basis:String(g(it,'Price Basis')||''),wunit:poCol('products','Weekly Unit')?String(g(it,'Weekly Unit')||'').trim():'',weekly:/^(yes|true|1)$/i.test(String(g(it,'Weekly Check')??'')),sizes:[1,2,3].map(n=>String(g(it,'Size '+n+' Label')||'').trim()),
+      price:Number(g(it,'Last Price'))||0,silver:poCol('products','Silver Surcharge')?Number(g(it,'Silver Surcharge'))||0:0,cur:String(g(it,'Currency')||'GBP').toUpperCase(),unit:String(g(it,'Unit')||''),basis:String(g(it,'Price Basis')||''),wunit:poCol('products','Weekly Unit')?String(g(it,'Weekly Unit')||'').trim():'',weekly:/^(yes|true|1)$/i.test(String(g(it,'Weekly Check')??'')),sizes:[1,2,3].map(n=>String(g(it,'Size '+n+' Label')||'').trim()),
       reorder:g(it,'Reorder Point'),newPrice:g(it,'New Price'),eff:g(it,'Effective From'),
       active:!/^no$/i.test(String(g(it,'Active')||'Yes')),counted:/^yes$/i.test(String(g(it,'Counted At Stocktake')||''))}))
       .filter(p=>p.active&&p.name);
@@ -2872,7 +2872,11 @@ function dashRender(){
   const spendTxt=Object.keys(spend).length?Object.entries(spend).sort((a,b)=>a[0]==='GBP'?-1:b[0]==='GBP'?1:0).map(([c,v])=>poMoney(v,c)).join(' + '):poMoney(0,'GBP');
   const byDept={};thisMonth.filter(p=>p.cur==='GBP').forEach(p=>{byDept[p.dept||'Other']=(byDept[p.dept||'Other']||0)+p.total;});
   const {low,hasReorder,weekLast}=dashLow();
+  // Becks 7 Dec: a silver-surcharge-only change keeps the same base price, so show base + silver, and skip anything that isn't actually changing
+  const hasNs=p=>p.newSilver!==null&&p.newSilver!==undefined&&p.newSilver!=='';
+  const schedTot=p=>({from:p.price+(hasNs(p)?p.silver:0),to:Number(p.newPrice)+(hasNs(p)?Number(p.newSilver)||0:0)});
   const sched=products.filter(p=>p.newPrice!==undefined&&p.newPrice!==null&&p.newPrice!==''&&Number(p.newPrice)>0&&!(p.eff&&Date.parse(p.eff)<=Date.now()))
+    .filter(p=>{const t=schedTot(p);return Math.abs(t.to-t.from)>0.0001||(hasNs(p)&&Math.abs((Number(p.newSilver)||0)-p.silver)>0.0001);})
     .sort((a,b)=>Date.parse(a.eff||0)-Date.parse(b.eff||0));
   const openMonths=ALLMONTHS.filter(m=>m.status.toLowerCase()==='open');
   const kpi=(label,val,sub,cls,click)=>`<button type="button" class="db-kpi${cls?' '+cls:''}"${click?` onclick="${click}"`:' disabled'}><div class="db-kl">${label}</div><div class="db-kv">${val}</div><div class="db-ks">${sub||''}</div></button>`;
@@ -2886,9 +2890,7 @@ function dashRender(){
     ${kpi('Spend this month',spendTxt,`${thisMonth.length} approved PO${thisMonth.length===1?'':'s'} &middot; ex VAT`,'',"dashScroll('db-spend')")}
     ${kpi('Stocktake',openMonths.length?esc(openMonths[0].title):'No month open',openMonths.length?'Open for counting':(latest?'Last counted: '+esc(latest.title):''),openMonths.length?'':'',"startReport()")}
   </div>
-  <section class="db-card db-search"><div class="db-h"><h3>Stock search</h3><span class="po-sub">What's in stock and what it costs. Newest count, weekly or month-end</span></div>
-    <input id="db-q" class="po-in" type="search" placeholder="Type an item, size or supplier, e.g. Trosifol, 6mm clear, Pilkington" value="${esc(DB2.q||'')}" oninput="dashSearch(this.value)" autocomplete="off">
-    <div id="db-search-res" style="margin-top:8px"></div></section>
+  <!-- Becks 7 Dec: the stock search is its own screen now (Stock check) -->
   <!-- Becks 24 Nov: deliveries near the top -->
   <section class="db-card" id="db-open"><div class="db-h"><h3>Waiting on delivery or invoice</h3><span class="po-sub">Approved POs not yet marked delivered or invoiced</span></div>
       ${awaitingGoods.length||awaitingInv.length?[...awaitingGoods.map(p=>({p,t:'Not delivered',d:xOverdue(p)})).sort((a,b)=>b.d-a.d),...awaitingInv.map(p=>({p,t:'No invoice',d:0}))].slice(0,10).map(x=>`<button type="button" class="db-row${x.d?' db-late-row':''}" onclick="dashOpenPO('${x.p.id}')"><div><b>${esc(x.p.number)}</b> &middot; ${esc(x.p.supplier)}<div class="po-sub">Approved ${poDate(x.p.decidedOn)}${x.p.required?` &middot; due ${poDate(x.p.required)}`:''}</div></div><div class="db-r">${poMoney(x.p.total,x.p.cur)}<span class="po-pill ${x.d?'bad':x.t==='No invoice'?'off':'wait'}">${x.d?`Overdue ${x.d} day${x.d===1?'':'s'}`:x.t}</span></div></button>`).join(''):empty('Everything approved has been delivered and invoiced.')}</section>
@@ -2904,7 +2906,8 @@ function dashRender(){
     <section class="db-card" id="db-spend"><div class="db-h"><h3>Spend this month by department</h3><span class="po-sub">GBP, ex VAT</span></div>
       ${Object.keys(byDept).length?(()=>{const mx=Math.max(...Object.values(byDept));return Object.entries(byDept).sort((a,b)=>b[1]-a[1]).map(([d,v])=>`<div class="db-bar"><span>${esc(d)}</span><i><b style="width:${Math.max(3,Math.round(v/mx*100))}%"></b></i><em>${poMoney(v,'GBP')}</em></div>`).join('');})():empty('No approved POs this month yet.')}</section>
     <section class="db-card"><div class="db-h"><h3>Price changes</h3></div>
-      ${sched.length?`<div class="db-sub">Coming up (switch over automatically on the date)</div><table class="po-tbl"><tbody>${sched.slice(0,6).map(p=>`<tr><td><b>${esc(p.name)}</b><div class="po-sub">${esc(p.supplier)}</div></td><td>${poMoney(p.price,p.cur)} &rarr; <b class="${Number(p.newPrice)>p.price?'db-up':'db-down'}">${poMoney(p.newPrice,p.cur)}</b></td><td class="r">${p.eff?poDate(p.eff):''}</td></tr>`).join('')}</tbody></table>`:''}
+      ${sched.length?`<div class="db-sub">Coming up (switch over automatically on the date)</div><table class="po-tbl"><tbody>${sched.slice(0,6).map(p=>`<tr><td><b>${esc(p.name)}</b><div class="po-sub">${esc(p.supplier)}</div></td><td>${(()=>{const t=schedTot(p),ns=hasNs(p),np=Number(p.newPrice),lab=(b,sv)=>ns&&sv?`${poMoney(b,p.cur)} <span class="po-sub" style="display:inline">+ ${poMoney(sv,p.cur)} silver</span>`:poMoney(b+(ns?sv:0),p.cur);
+        return `${lab(p.price,p.silver)} &rarr; <b class="${t.to>t.from?'db-up':'db-down'}">${lab(np,Number(p.newSilver)||0)}</b>${ns&&Math.abs(np-p.price)<0.0001?'<div class="po-sub">silver surcharge change</div>':''}`;})()}</td><td class="r" style="white-space:nowrap">${p.eff?'from '+poDate(p.eff):''}</td></tr>`).join('')}</tbody></table>`:''}
       ${applied.length?`<div class="db-sub">Took effect - now the Last Price</div><table class="po-tbl"><tbody>${applied.map(a=>`<tr><td><b>${esc(a.name)}</b><div class="po-sub">${esc(a.supplier)}</div></td><td>${poMoney(a.from,a.cur)} &rarr; <b class="${a.to>a.from?'db-up':'db-down'}">${poMoney(a.to,a.cur)}</b></td><td class="r">${poDate(a.eff)}</td></tr>`).join('')}</tbody></table>`:''}
       <div class="db-sub">Changed on POs in the last 60 days</div>
       ${changes.length?`<table class="po-tbl"><tbody>${changes.slice(0,8).map(c=>`<tr><td><b>${esc(c.l.desc)}</b><div class="po-sub">${esc(c.po.supplier)} &middot; ${esc(c.po.number)}</div></td><td>${poMoney(c.l.list,c.po.cur)} &rarr; <b class="${c.l.price>c.l.list?'db-up':'db-down'}">${poMoney(c.l.price,c.po.cur)}</b></td><td class="r">${poDate(c.po.decidedOn)}</td></tr>`).join('')}</tbody></table>`:empty('No price changes on recent POs.')}</section>
@@ -2978,21 +2981,23 @@ function dashLow(){
 function dashSearch(q){
   q=String(q||'').trim().toLowerCase();DB2.q=q;
   const el=document.getElementById('db-search-res');if(!el)return;
-  if(q.length<2){el.innerHTML='';return;}
-  const words=q.split(/\s+/);
+  const cat=DB2.mode==='stock'?(DB2.cat||''):'';
+  if(q.length<2&&!cat){el.innerHTML=DB2.mode==='stock'?'<div class="sc-hint">Type at least two letters, or pick a group above.</div>':'';return;}
+  const words=q.length<2?[]:q.split(/\s+/);
   if(!DB2.stock)DB2.stock=dashStock();
-  const hits=DB2.stock.filter(x=>{const t=[x.name,x.supplier,x.cat,x.pid,x.code,...(x.sups||[])].join(' ').toLowerCase();return words.every(w=>t.includes(w));})
-    .sort((a,b)=>(a.qty===null)-(b.qty===null)||a.name.localeCompare(b.name,'en',{numeric:true}));
-  if(!hits.length){el.innerHTML='<div class="db-empty">Nothing matches "'+esc(q)+'".</div>';return;}
+  const hits=DB2.stock.filter(x=>!cat||(cat==='Glass'?x.glass:(!x.glass&&x.cat===cat))).filter(x=>{const t=[x.name,x.supplier,x.cat,x.type,x.pid,x.code,...(x.sups||[])].join(' ').toLowerCase();return words.every(w=>t.includes(w));})
+    .sort((a,b)=>(DB2.mode==='stock'?((b.qty>0)-(a.qty>0)):0)||(a.qty===null)-(b.qty===null)||a.name.localeCompare(b.name,'en',{numeric:true}));
+  const lim=cat&&q.length<2?400:40;
+  if(!hits.length){el.innerHTML='<div class="db-empty">Nothing matches "'+esc(q||cat)+'"'+(cat&&q?' in '+esc(cat):'')+'.</div>';return;}
   const n=v=>Number(v).toLocaleString('en-GB',{maximumFractionDigits:2});
-  el.innerHTML=`<table class="po-tbl db-srch"><thead><tr><th>Item</th><th>In stock</th><th>Cost</th><th>Counted</th><th>Reorder at</th><th></th></tr></thead><tbody>`+hits.slice(0,40).map(x=>{
+  el.innerHTML=`<table class="po-tbl db-srch"><thead><tr><th>Item</th><th>In stock</th><th>Cost</th><th>Counted</th><th>Reorder at</th><th></th></tr></thead><tbody>`+hits.slice(0,lim).map(x=>{
     const low=x.reorderN>0&&x.qty!==null&&x.qty<=x.reorderN,unit=x.u&&!/^each$/i.test(x.u)?' '+esc(x.u):'';
     return `<tr><td><b>${esc(x.name)}</b><div class="po-sub">${esc(x.glass?(x.held||[]).join(', ')+(x.heldNote?' ('+x.heldNote+')':''):x.supplier)}${x.cat?' &middot; '+esc(x.cat):''}</div></td>
       <td class="${low?'db-low':''}">${dashQty(x)}</td>
       <td style="white-space:nowrap">${dashCost(x)}</td>
       <td style="white-space:nowrap">${x.src?esc(x.src)+'<div class="po-sub">'+wkDay(x.when)+(x.by?' &middot; '+esc(x.by):'')+'</div>':''}</td>
       <td>${x.reorderN>0?n(x.reorderN)+unit:'<span class="po-sub">-</span>'}</td>
-      <td><button type="button" class="po-btn" onclick="dashOrder('${esc(x.pid)}')">Order</button></td></tr>`;}).join('')+`</tbody></table>${hits.length>40?`<div class="po-hint">${hits.length-40} more - type more of the name to narrow it down.</div>`:''}`;
+      <td>${scCanOrder()?`<button type="button" class="po-btn" onclick="dashOrder('${esc(x.pid)}')">Order</button>`:''}</td></tr>`;}).join('')+`</tbody></table>${hits.length>lim?`<div class="po-hint">${hits.length-lim} more - type more of the name to narrow it down.</div>`:''}`;
 }
 
 // Becks 24 Nov: the sales team want the cost next to the stock
@@ -3023,7 +3028,7 @@ const WK_NEED=['Item Description','Qty','Total m2','Size Detail','Counted By','C
 const WK_SEC_ORDER=['Glass','PVB','EVA','Shop Floor','A-Frames'];
 const WK_DRAFT='sgp-weekly-draft';
 let WK=null,WKLIST=null,WKSET={};
-const WK_GLASS_TO='_glass_sheet_to',WK_CONS_TO='_cons_sheet_to',WK_COUNTERS='_counters';
+const WK_GLASS_TO='_glass_sheet_to',WK_CONS_TO='_cons_sheet_to',WK_COUNTERS='_counters',WK_SALES='_sales';
 // accounts that only count stock: they see Monthly and Weekly, not the office screens
 const COUNT_ONLY_ACCOUNTS=[];
 
@@ -3396,6 +3401,9 @@ function wksRender(){
   h+=`<div class="db-card"><div class="db-h"><h3>Counter sign-ins</h3></div><div class="po-sub">Anyone signing in with one of these accounts only sees <b>Monthly Stocktake</b> and <b>Weekly Stock Check</b> - not the office screens. Everyone else sees everything. Separate addresses with commas.</div>
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="wks-kto" class="po-in" style="flex:1;min-width:240px" value="${esc((WKSET[WK_COUNTERS]||{}).val||'')}" placeholder="name@specialistglass.co.uk"${WKLIST?'':' disabled'}>
     <button type="button" class="po-btn pri" onclick="wksSaveTo('k')"${WKLIST?'':' disabled'}>Save</button></div></div>`;
+  h+=`<div class="db-card"><div class="db-h"><h3>Sales sign-ins</h3></div><div class="po-sub">Anyone signing in with one of these accounts only sees <b>Stock check</b>, to look up what we have in stock and what it costs. Separate addresses with commas.</div>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="wks-sto" class="po-in" style="flex:1;min-width:240px" value="${esc((WKSET[WK_SALES]||{}).val||'')}" placeholder="name@specialistglass.co.uk"${WKLIST?'':' disabled'}>
+    <button type="button" class="po-btn pri" onclick="wksSaveTo('s')"${WKLIST?'':' disabled'}>Save</button></div></div>`;
   h+=`<div class="db-card"><div class="db-h"><h3>Consumables sheet email</h3></div><div class="po-sub">When consumables are counted, the sheet (counts by area, with anything at or below its reorder point marked LOW) is emailed to these people. Separate addresses with commas.</div>
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="wks-cto" class="po-in" style="flex:1;min-width:240px" value="${esc((WKSET[WK_CONS_TO]||{}).val||'')}" placeholder="name@specialistglass.co.uk, name@specialistglass.co.uk"${WKLIST?'':' disabled'}>
     <button type="button" class="po-btn pri" onclick="wksSaveTo('c')"${WKLIST?'':' disabled'}>Save</button></div></div>`;
@@ -3574,16 +3582,17 @@ async function wksImportApply(){
   }catch(e){busy();if(e.message!=='redirecting')alert('Could not save:\n\n'+e.message);}
 }
 async function wksSaveTo(which){
-  const K=which==='k',C=which==='c',KEY=K?WK_COUNTERS:C?WK_CONS_TO:WK_GLASS_TO,what=C?'consumables':'glass';
-  const raw=document.getElementById(K?'wks-kto':C?'wks-cto':'wks-to').value;
+  const S=which==='s',K=which==='k',C=which==='c',KEY=S?WK_SALES:K?WK_COUNTERS:C?WK_CONS_TO:WK_GLASS_TO,what=C?'consumables':'glass';
+  const raw=document.getElementById(S?'wks-sto':K?'wks-kto':C?'wks-cto':'wks-to').value;
   const list=raw.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean),bad=list.filter(x=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
   if(bad.length){alert('These don\'t look like email addresses:\n\n'+bad.join('\n'));return;}
   try{busy('Saving...');
-    await wkLoadRows();const f=wkKeyFields(KEY,K?'Settings: counter sign-ins (stock counts only)':'Settings: who gets the weekly '+what+' sheet');poSet(f,'weekly','Size Detail',list.join(', '));
+    await wkLoadRows();const f=wkKeyFields(KEY,S?'Settings: sales sign-ins (stock check only)':K?'Settings: counter sign-ins (stock counts only)':'Settings: who gets the weekly '+what+' sheet');poSet(f,'weekly','Size Detail',list.join(', '));
     const ex=WKSET[KEY];
     if(ex)await gfetch(`/sites/${SITE}/lists/${WKLIST}/items/${ex.id}/fields`,{method:'PATCH',body:JSON.stringify(f)});
     else await gfetch(`/sites/${SITE}/lists/${WKLIST}/items`,{method:'POST',body:JSON.stringify({fields:f})});
     await wkLoadRows();busy();
+    if(S){try{localStorage.setItem('sgp-sales',list.join(','));}catch(e){}if(typeof wkApplyRole==='function')wkApplyRole();alert(list.length?'Saved. These sign-ins will only see Stock check:\n\n'+list.join('\n'):'Saved. No sales-only sign-ins.');return;}
     if(K){try{localStorage.setItem('sgp-counters',list.join(','));}catch(e){}alert(list.length?'Saved. These sign-ins will only see the stock counts:\n\n'+list.join('\n'):'Saved. Everyone will see everything.');return;}
     alert(list.length?'Saved. The '+what+' sheet will go to:\n\n'+list.join('\n'):'Saved. Nobody will be emailed the '+what+' sheet.');
   }catch(e){busy();if(e.message!=='redirecting')alert('Could not save:\n\n'+e.message);}
@@ -3593,12 +3602,15 @@ async function wksSaveTo(which){
 function wkCounterList(){let ls=COUNT_ONLY_ACCOUNTS.slice();try{ls=ls.concat(String(localStorage.getItem('sgp-counters')||'').split(','));}catch(e){}return ls.map(a=>a.trim().toLowerCase()).filter(Boolean);}
 function wkCountOnly(){return !!(account&&wkCounterList().includes(String(account.username||'').toLowerCase()));}
 let __wkRoleChecked=false;
-function wkApplyRole(){document.body.classList.toggle('count-only',wkCountOnly());
+function wkSalesList(){let ls=[];try{ls=String(localStorage.getItem('sgp-sales')||'').split(',');}catch(e){}return ls.map(a=>a.trim().toLowerCase()).filter(Boolean);}
+function wkSalesOnly(){return !!(account&&wkSalesList().includes(String(account.username||'').toLowerCase()));}
+function wkApplyRole(){document.body.classList.toggle('count-only',wkCountOnly());document.body.classList.toggle('sales-only',wkSalesOnly()&&!wkCountOnly());
   if(account&&!__wkRoleChecked){__wkRoleChecked=true;   // refresh the list from SharePoint once per visit
     (async()=>{try{await connect();const lists=await gall(`/sites/${SITE}/lists?$select=id,displayName`);const l=lists.find(x=>(x.displayName||'').trim().toLowerCase()===WK_LIST.toLowerCase());if(!l)return;
       const its=await gall(`/sites/${SITE}/lists/${l.id}/items?$expand=fields&$top=999`);let val='';
+      let sval='';its.forEach(it=>{const f=it.fields||{},t=String(f.Title||'');if(/\[_sales\]\s*$/.test(t)||/^settings: sales sign-ins/i.test(t)){const v=Object.entries(f).find(([k])=>/size.?detail/i.test(k));if(v)sval=String(v[1]||'');}});localStorage.setItem('sgp-sales',sval);
       its.forEach(it=>{const f=it.fields||{},t=String(f.Title||'');if(f.Title===WK_COUNTERS||/\[_counters\]\s*$/.test(t)||/^settings: counter sign-ins/i.test(t)||Object.values(f).includes(WK_COUNTERS)){const v=Object.entries(f).find(([k])=>/size.?detail/i.test(k));if(v)val=String(v[1]||'');}});
-      localStorage.setItem('sgp-counters',val);document.body.classList.toggle('count-only',wkCountOnly());}catch(e){}})();}}
+      localStorage.setItem('sgp-counters',val);document.body.classList.toggle('count-only',wkCountOnly());document.body.classList.toggle('sales-only',wkSalesOnly()&&!wkCountOnly());}catch(e){}})();}}
 
 
 // ═══════════════════════════════════════════════════════════════
@@ -4203,6 +4215,10 @@ async function goClear(){
 // ═══════════════════════════════════════════════════════════════
 const X_LOW_TO='_low_to',X_SUM_TO='_summary_to',X_HELP_TO='_help_to';
 const X_WHATS_NEW=[
+  {v:'2026-12-07',items:[
+    'Stock check replaces the Dashboard: type what you want and see what we have in stock and what it costs',
+    'The purchasing overview (deliveries due, low stock, spend, price changes) is now the Overview tile in Purchasing',
+    'Glass prices: add new glass, sizes or suppliers, or rename a glass, without going into SharePoint']},
   {v:'26 Nov 2026',items:['Live figures on the start screen: POs waiting for you, orders not delivered yet, overdue deliveries and the stocktake month',
     'Overdue deliveries are flagged in red on the Dashboard',
     'A "Report a problem" button on every screen - use it if anything looks wrong']}];
@@ -4459,7 +4475,7 @@ async function xMonthSummary(tm,man){
     <p style="margin:0 0 6px;font-weight:bold">Biggest price rises on this month's orders</p>
     ${rises.length?`<table style="border-collapse:collapse;font-size:13px;margin-bottom:18px"><tr>${th('Item')}${th('Was')}${th('Paid')}${th('Rise')}</tr>${rises.slice(0,5).map(r=>`<tr>${td(`${esc(r.desc)}<br><span style="color:#5A6678;font-size:12px">${esc(r.sup)}</span>`)}${td(poMoney(r.from,r.cur),1)}${td(poMoney(r.to,r.cur),1)}${td(`<b style="color:#B42318">+${r.pct.toFixed(1)}%</b>`,1)}</tr>`).join('')}</table>`:'<p style="font-size:13px">No price rises on this month\'s orders.</p>'}
     ${overdue?`<p style="font-size:13px"><b>${overdue} deliver${overdue===1?'y is':'ies are'} overdue</b> - see the Dashboard.</p>`:''}
-    <p><a href="${xAppLink('go=dash')}" style="color:#041CFF;font-weight:bold">Open the Dashboard &rsaquo;</a></p>`;
+    <p><a href="${xAppLink('go=dash')}" style="color:#041CFF;font-weight:bold">Open the Purchasing overview &rsaquo;</a></p>`;
   busy('Emailing the summary...');
   await poMail(to,`${tm} at a glance - closing stock ${xMoney0(cur.total)}`,h);
   return to.join(', ');
@@ -4585,6 +4601,106 @@ initAuth();
   b.appendChild(grp('rg-adm','Admin','Settings &amp; housekeeping','Who gets which email, backups of every list, and the go-live tools.',[set,bk].concat(rest).concat([go])));
   b.classList.add('rep-grouped');
 })();
-</script></body>
+</script><script>
+// ═══════════════════════════════════════════════════════════════
+// STOCK CHECK (Becks 7 Dec) - type what you want, see what we've got and what it costs.
+// For everyone, including sales sign-ins (who only see this screen). Read-only: never changes anything in SharePoint.
+// ═══════════════════════════════════════════════════════════════
+const SC_ICON_SEARCH='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>';
+const SC_ICON_CHART='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>';
+function scCanOrder(){return !(typeof wkSalesOnly==='function'&&wkSalesOnly())&&typeof POD!=='undefined'&&POD.products&&POD.products.length>0;}
+function dashHead(eb,title,sub,back,icon){
+  const a=document.getElementById('dash-app');if(!a)return;
+  const q=s=>a.querySelector(s);
+  if(q('.hd-eb'))q('.hd-eb').textContent=eb;
+  if(q('h1 span:last-child'))q('h1 span:last-child').textContent=title;
+  if(q('h1 .hd-ic')&&icon)q('h1 .hd-ic').innerHTML=icon;
+  if(q('.app-header .sub'))q('.app-header .sub').textContent=sub;
+  if(q('.back-btn'))q('.back-btn').setAttribute('onclick',back);
+}
+// the overview now lives under Purchasing
+const __scDashRender=dashRender;
+dashRender=function(){DB2.mode='overview';__scDashRender();dashHead('Purchasing','Purchasing overview','Approvals, deliveries due, low stock, spend and price changes','startPO()',SC_ICON_CHART);};
+
+async function scConnectLight(){
+  // for sign-ins that can't see the purchase order lists: just SGP Products
+  await connect();
+  if(!LISTS.products)throw new Error("Your sign-in can't see the SGP Products list in SharePoint yet, so there's nothing to show. Ask Becks to give your account read access.");
+  const pc=await gall(`/sites/${SITE}/lists/${LISTS.products}/columns`);POCOLS.products={};
+  poPickCols(pc).forEach((c,d)=>{POCOLS.products[d]=c;});
+}
+async function startStockCheck(){
+  if(!cfgReady()){alert('The SharePoint connection has not been set up yet.');return;}
+  if(!pca){alert('Still loading - please try again in a moment.');return;}
+  if(!account){sessionStorage.setItem('sgp-start','stock');pca.loginRedirect({scopes:SCOPES});return;}
+  try{
+    busy('Connecting to SharePoint...');
+    let full=!(typeof wkSalesOnly==='function'&&wkSalesOnly());
+    if(full){try{await poConnect();}catch(e){if(e.message==='redirecting')throw e;full=false;}}
+    if(!full)await scConnectLight();
+    busy('Looking up the stock...');
+    const g=(it,d)=>poGet(it,'products',d);
+    const prods=await gall(`/sites/${SITE}/lists/${LISTS.products}/items?$expand=fields&$top=999`);
+    const products=prods.map(it=>({itemId:it.id,pid:String(g(it,'Product ID')||'').trim(),code:String(g(it,'Item Code')||'').trim(),name:String(g(it,'Item Description')||'').trim(),
+      type:String(g(it,'Stock Type')||''),cat:String(g(it,'Category')||''),supplier:String(g(it,'Supplier Name')||'').trim(),
+      price:effPrice(g(it,'Last Price'),g(it,'New Price'),g(it,'Effective From')),cur:String(g(it,'Currency')||'GBP').toUpperCase(),unit:String(g(it,'Unit')||''),basis:String(g(it,'Price Basis')||''),
+      wunit:poCol('products','Weekly Unit')?String(g(it,'Weekly Unit')||'').trim():'',weekly:/^(yes|true|1)$/i.test(String(g(it,'Weekly Check')??'')),sizes:[1,2,3].map(n=>String(g(it,'Size '+n+' Label')||'').trim()),
+      reorder:g(it,'Reorder Point'),active:!/^no$/i.test(String(g(it,'Active')||'Yes')),counted:/^yes$/i.test(String(g(it,'Counted At Stocktake')||''))}))
+      .filter(p=>p.active&&p.name);
+    let latest=null,levels={};
+    try{await loadMonths();for(const m of ALLMONTHS){const L=await loadLines(m.title);if(Object.keys(L).length){latest=m;levels=L;break;}}}catch(e){if(e.message==='redirecting')throw e;}
+    let weekly={};
+    try{await wkConnect();if(WKLIST)weekly=await wkLoadRows();}catch(e){if(e.message==='redirecting')throw e;}
+    // last glass delivery per glass type (only for sign-ins that can see purchase orders)
+    const lastDel={};
+    if(full){try{
+      await poLoadAll();
+      const recv={};POD.pos.filter(p=>poTruthy(p.goods)).forEach(p=>{const t=Date.parse(p.goods);recv[p.id]={sup:p.supplier,when:isNaN(t)?(Date.parse(p.decidedOn)||0):t};});
+      if(Object.keys(recv).length){const lk=poCol('polines','PO Number').name+'LookupId',gc=new Set(products.filter(p=>/glass/i.test(p.type)).map(p=>p.code||p.pid));
+        const ls=await gall(`/sites/${SITE}/lists/${LISTS.polines}/items?$expand=fields&$top=999`);
+        ls.forEach(it=>{const f=it.fields||{},po=recv[f[lk]],code=String(poGet(it,'polines','Item Code')||'').trim();if(po&&gc.has(code)&&(!lastDel[code]||po.when>lastDel[code].when))lastDel[code]=po;});}
+    }catch(e){if(e.message==='redirecting')throw e;}}
+    DB2={mode:'stock',latest,levels,products,weekly,lastDel,reports:{},changes:[],applied:[],q:''};
+    busy();scRender();
+  }catch(e){busy();if(e.message!=='redirecting')alert('Could not load the stock check:\n\n'+e.message);}
+}
+function scRender(){
+  const cats=[...new Set(DB2.products.map(p=>/glass/i.test(p.type)?'Glass':p.cat).filter(Boolean))].sort((a,b)=>(a==='Glass'?-1:b==='Glass'?1:a.localeCompare(b)));
+  const W=DB2.weekly||{},wl=Math.max(0,...Object.values(W).map(x=>x.date||0));
+  const h=`<section class="db-card sc-card">
+      <label class="sc-lab" for="db-q">What are you looking for?</label>
+      <div class="sc-box">${SC_ICON_SEARCH}<input id="db-q" class="sc-in" type="search" placeholder="e.g. 10mm clear, Opti White, Trosifol, Sentry 1530" oninput="dashSearch(this.value)" autocomplete="off"></div>
+      <div class="sc-chips">${cats.map(c=>`<button type="button" class="sc-chip" onclick="scPick('${esc(c).replace(/'/g,"\\'")}')">${esc(c)}</button>`).join('')}</div>
+      <div id="db-search-res" class="sc-res"><div class="sc-hint">Type at least two letters, or pick a group above.</div></div>
+      <div class="po-sub sc-foot">Stock is the newest count of each item${wl?`: weekly check ${wkDay(wl)}`:''}${DB2.latest?`${wl?',':':'} ${esc(DB2.latest.title)} month-end count`:''}. Costs are what we pay, per m&sup2; for glass, ex VAT. Glass sheet counts are full sheets in stock, not offcuts.</div>
+    </section>`;
+  dashShow(h);
+  dashHead('Stock','Stock check','What we have in stock, and what it costs','goBack()',SC_ICON_SEARCH);
+  setTimeout(()=>{const i=document.getElementById('db-q');if(i)i.focus();},50);
+}
+function scPick(c){DB2.cat=DB2.cat===c?'':c;document.querySelectorAll('.sc-chip').forEach(b=>b.classList.toggle('on',b.textContent===DB2.cat));
+  const i=document.getElementById('db-q');dashSearch(i?i.value:'');}
+document.head.insertAdjacentHTML('beforeend',`<style>
+.sc-card{max-width:1000px;margin:0 auto;padding:26px!important;}
+.sc-lab{display:block;font-family:'Space Grotesk',sans-serif;font-size:1.25rem;font-weight:600;color:#06050B;margin-bottom:12px;}
+.sc-box{display:flex;align-items:center;gap:10px;border:2px solid #06050B;padding:0 14px;background:#fff;}
+.sc-box svg{flex:none;color:#5A6678;width:22px;height:22px;}
+.sc-in{flex:1;border:0;outline:0;font:inherit;font-size:1.1rem;padding:14px 0;background:transparent;min-width:0;}
+.sc-box:focus-within{border-color:#041CFF;box-shadow:0 0 0 3px rgba(4,28,255,.12);}
+.sc-chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px;}
+.sc-chip{font:inherit;font-size:.82rem;padding:6px 12px;border:1px solid #CBD2DC;background:#fff;cursor:pointer;color:#3A4556;}
+.sc-chip:hover{border-color:#06050B;color:#06050B;}
+.sc-chip.on{background:#06050B;border-color:#06050B;color:#fff;}
+.sc-res{margin-top:12px;min-height:60px;}
+.sc-hint{color:#5A6678;font-size:.9rem;padding:18px 0;}
+.sc-foot{margin-top:16px;border-top:1px solid #E1E4EB;padding-top:12px;}
+.sales-only .mode-group:not(.office-group),.sales-only .mode-card.po,.sales-only .mode-card.report,.sales-only .ms-stats,.sales-only .office-group .mode-gh{display:none!important;}
+.sales-only .office-group .mode-cards{grid-template-columns:1fr!important;}
+@media (max-width:640px){.sc-card{padding:16px!important;}.sc-lab{font-size:1.05rem;}}
+</style>`);
+(function(){const ic=document.querySelector('.mode-card.dash .ms-ic');if(ic)ic.innerHTML=SC_ICON_SEARCH.replace(/width="20" height="20"/,'width="26" height="26"');})();
+
+</script>
+</body>
 
 </html>
