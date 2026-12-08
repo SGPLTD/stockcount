@@ -721,7 +721,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 8 Dec 2026 &middot; 10:20</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 8 Dec 2026 &middot; 15:30</div></div>
 </div>
 </div>
 
@@ -2279,7 +2279,8 @@ function poMap(it){
   const st=String(g('Status')||'').trim()||String((it.fields||{})[COLS.pos['approval status']]||'').trim()||'Awaiting approval';
   const goods=(it.fields||{})[COLS.pos['goods received']],invoice=(it.fields||{})[COLS.pos['invoice received']];
   const after=/^(goods received|invoiced)$/i.test(st),base=after?'Approved':st;
-  const label=base.toLowerCase()==='approved'?(poTruthy(invoice)?'Invoiced':poTruthy(goods)?'Goods received':'Approved'):st;
+  const rec=poParseRec(poCol('pos','Deliveries and Invoices')?g('Deliveries and Invoices'):''),att=poParseAtt(poCol('pos','Attachments')?g('Attachments'):'');
+  const label=base.toLowerCase()==='approved'?(poTruthy(invoice)?'Invoiced':rec.st.i==='part'?'Part invoiced':poTruthy(goods)?'Goods received':rec.st.d==='part'?'Part delivered':/^online order/i.test(String(g('Approved By')||''))?'Ordered online':'Approved'):st;
   return{id:it.id,number:String(g('PO Number')||'').trim(),seq:Number(g('PO Seq'))||0,status:base,label,dept:String(g('Department')||''),
     supplier:String(g('Supplier Name')||''),email:String(g('Supplier Email')||''),contact:String(g('Supplier Contact')||''),yourRef:String(g('Your Ref')||''),
     required:g('Date Required')||null,time:poCol('pos','Delivery Time')?String(g('Delivery Time')||'').trim():'',ordered:g('Date Ordered')||null,notes:String(g('Notes')||''),apNote:poCol('pos','Notes to Approver')?String(g('Notes to Approver')||''):'',total:Number(g('Order Total'))||0,
@@ -2287,7 +2288,8 @@ function poMap(it){
     checkerName:String(g('Checker Name')||''),checkerEmail:String(g('Checker Email')||'').toLowerCase(),approvedBy:String(g('Approved By')||''),
     submittedOn:g('Submitted On')||null,decidedOn:g('Decided On')||null,rejected:String(g('Rejected Reason')||''),pdf:String(g('PDF Link')||''),
     goods:(it.fields||{})[COLS.pos['goods received']],invoice:(it.fields||{})[COLS.pos['invoice received']],
-    history:poCol('pos','Amendment History')?String(g('Amendment History')||''):'',pending:poCol('pos','Pending Amendment')?poParsePending(g('Pending Amendment')):null};
+    history:poCol('pos','Amendment History')?String(g('Amendment History')||''):'',pending:poCol('pos','Pending Amendment')?poParsePending(g('Pending Amendment')):null,
+    rec,att,online:/^online order/i.test(String(g('Approved By')||''))};
 }
 function poParsePending(v){if(!v)return null;try{const o=JSON.parse(String(v).replace(/<[^>]*>/g,''));return o&&o.n?o:null;}catch(e){return null;}}
 async function poLines(poId){
@@ -2322,7 +2324,7 @@ async function startPO(openId){
     if(openId){await poView(openId);try{sessionStorage.removeItem('sgp-open-po');}catch(e){}}else poHome('mine');
   }catch(e){busy();try{sessionStorage.removeItem('sgp-open-po');}catch(x){}if(e.message!=='redirecting')alert('Could not open Purchase Orders:\n\n'+e.message);}
 }
-function poPill(st){const s=st.toLowerCase();const c=s==='approved'?'ok':s==='goods received'?'ok':s==='invoiced'?'inv':s==='rejected'?'bad':s==='cancelled'?'off':'wait';return `<span class="po-pill ${c}">${esc(st)}</span>`;}
+function poPill(st){const s=st.toLowerCase();const c=s==='approved'?'ok':s==='goods received'||s==='part delivered'||s==='ordered online'?'ok':s==='invoiced'||s==='part invoiced'?'inv':s==='rejected'?'bad':s==='cancelled'?'off':'wait';return `<span class="po-pill ${c}">${esc(st)}</span>`;}
 function poHome(tab){
   const me=poMe();
   const waiting=POD.pos.filter(p=>p.status.toLowerCase()==='awaiting approval'&&p.checkerEmail===me.email);
@@ -2338,7 +2340,7 @@ function poHome(tab){
     <div class="po-tiles">${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span>','Overview','Deliveries due, low stock, spend and price changes','startDash()')}${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M8 13.5h2M14 13.5h2M8 17h2"/></svg></span>','Deliveries calendar','What\'s due in, and when','poCal()')}${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h16v18H4z"/><path d="M8 7l3-3M8 12l7-7M8 17l8-8"/></svg></span>','Glass prices','Compare suppliers, update price lists','gpStart()')}${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg></span>','Consumable prices','Every consumable and its current price','cpStart()')}</div>
     <div class="po-sect">Purchase orders</div>
     <div class="po-top"><div class="po-tabs">${t('waiting','Waiting for me',waiting.length)}${t('mine','Raised by me')}${t('all','All POs')}</div>
-    <div style="display:flex;gap:8px"><button type="button" class="po-btn" onclick="poTestMail()">Test email</button><button type="button" class="po-btn pri" onclick="poNew()">+ New PO</button></div></div>`;
+    <div style="display:flex;gap:8px"><button type="button" class="po-btn" onclick="poTestMail()">Test email</button><button type="button" class="po-btn" onclick="poNew(true)" title="Already ordered on the supplier's website? Record it here - no approval needed">+ Online order</button><button type="button" class="po-btn pri" onclick="poNew()">+ New PO</button></div></div>`;
   if(!list.length)h+=`<div class="po-empty">${tab==='waiting'?'Nothing waiting for your approval.':'No purchase orders here yet.'}</div>`;
   else h+=`<div class="po-list">`+list.map(p=>`<button type="button" class="po-row" onclick="poView('${p.id}')">
       <div class="po-row-a"><b>${esc(p.number||'(no number)')}</b> &middot; ${esc(p.supplier)}<div class="po-sub">${esc(p.raisedBy)}${p.submittedOn?' &middot; '+poDate(p.submittedOn):''}${p.dept?' &middot; '+esc(p.dept):''}</div></div>
@@ -2347,9 +2349,10 @@ function poHome(tab){
 }
 
 // ── new PO ────────────────────────────────────────────────────
-function poNew(){
+function poNew(online){
   const me=poMe();
-  PF={supplier:'',isNew:false,contact:'',email:'',cur:'GBP',yourRef:'',dept:'',required:'',checker:(POD.checkers.find(c=>c.email.toLowerCase()!==me.email)||POD.checkers[0]||{}).email||'',notes:'',apNote:'',carriage:'',lines:[]};
+  if(!online)poSelfList().then(l=>{if(PF&&!PF.online&&!PF.amend&&l.includes(me.email)){PF.selfList=l;if(document.getElementById('po-form'))poRenderNew();}}).catch(()=>{});
+  PF={online:!!online,files:[],supplier:'',isNew:false,contact:'',email:'',cur:'GBP',yourRef:'',dept:'',required:'',checker:(POD.checkers.find(c=>c.email.toLowerCase()!==me.email)||POD.checkers[0]||{}).email||'',notes:'',apNote:'',carriage:'',lines:[]};
   poRenderNew();
 }
 // supplier names are matched loosely: "Vac Innovations Ltd" = "vac innovations", "W. Hayes & Co" = "W Hayes and Co"
@@ -2398,18 +2401,19 @@ function poRenderNew(){
       <div class="po-l-tot"><label>Total</label><b id="pol${i}">${poMoney(poLineTotal(l),PF.cur)}</b></div>
       <button type="button" class="po-x" onclick="PF.lines.splice(${i},1);poRenderNew()" aria-label="Remove line ${i+1}">&times;</button></div>`;}).join('');
   const AM=PF.amend;
-  const h=`<div class="po-top"><h2>${AM?'Amend '+esc(AM.number):'New purchase order'}</h2><button type="button" class="po-btn" onclick="${AM?`poView('${AM.id}')`:"poHome('mine')"}">Cancel</button></div>
+  const h=`<div class="po-top"><h2>${AM?'Amend '+esc(AM.number):PF.online?'Record an online order':'New purchase order'}</h2><button type="button" class="po-btn" onclick="${AM?`poView('${AM.id}')`:"poHome('mine')"}">Cancel</button></div>
+  ${PF.online?`<div class="po-card po-hint" style="border-left:4px solid #2E9E5B">For something you've <b>already ordered on the supplier's website</b>. It's saved as ordered straight away: no approval, and no PO is sent to the supplier. Add the items so deliveries can be checked off, and attach their order confirmation if you have it.</div>`:''}
   ${AM?`<div class="po-card po-hint" style="border-left:4px solid #E2BB17">Change what you need below. ${AM.self?'As a glass-only order it doesn\'t need approving: the new PDF is made as soon as you save.':`It goes back to the approver, and the PO stays as it is until they approve the changes. Then a new PDF (${esc(AM.number)} rev ${AM.rev}) is made.`}</div>`:''}
   <div class="po-card">
     <div class="po-grid">
       <div><label>Supplier</label><select class="po-in" onchange="poPickSupplier(this.value)"${PF.amend?' disabled':''}><option value="">Pick a supplier...</option>${sups}<option value="__new"${PF.isNew?' selected':''}>+ New supplier...</option></select>${PF.isNew?'':poSupHint()}
         ${PF.isNew?`<input class="po-in" style="margin-top:6px" type="text" placeholder="New supplier's name" value="${esc(PF.supplier)}" oninput="PF.supplier=this.value">`:''}</div>
       <div><label>Department</label><select class="po-in" onchange="PF.dept=this.value"><option value="">Pick...</option>${poDepts().map(d=>`<option${PF.dept===d?' selected':''}>${esc(d)}</option>`).join('')}</select></div>
-      <div><label>Goods required</label><input class="po-in" type="date" value="${esc(PF.required)}" onchange="PF.required=this.value">${poCol('pos','Delivery Time')?`<input class="po-in" style="margin-top:6px" placeholder="Delivery time, e.g. 9am (optional)" value="${esc(PF.time||'')}" oninput="PF.time=this.value">`:''}<div class="po-hint">Leave blank for "as soon as possible"</div></div>
-      <div><label>Checker</label><select class="po-in" onchange="PF.checker=this.value">${POD.checkers.map(c=>`<option value="${esc(c.email)}"${PF.checker===c.email?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>
+      <div><label>${PF.online?'Expected delivery':'Goods required'}</label><input class="po-in" type="date" value="${esc(PF.required)}" onchange="PF.required=this.value">${poCol('pos','Delivery Time')?`<input class="po-in" style="margin-top:6px" placeholder="Delivery time, e.g. 9am (optional)" value="${esc(PF.time||'')}" oninput="PF.time=this.value">`:''}<div class="po-hint">Leave blank for "as soon as possible"</div></div>
+      ${PF.online?'':`<div><label>Checker</label>${poSelfNote()}<select class="po-in" onchange="PF.checker=this.value">${POD.checkers.map(c=>`<option value="${esc(c.email)}"${PF.checker===c.email?' selected':''}>${esc(c.name)}</option>`).join('')}</select></div>`}
       <div><label>Supplier contact</label><input class="po-in" type="text" value="${esc(PF.contact)}" oninput="PF.contact=this.value"></div>
       <div><label>Supplier email</label><input class="po-in" type="email" value="${esc(PF.email)}" oninput="PF.email=this.value"></div>
-      <div><label>Your ref. (their quote / online order no.)</label><input class="po-in" type="text" value="${esc(PF.yourRef)}" oninput="PF.yourRef=this.value"></div>
+      <div><label>${PF.online?'Their order number (needed)':'Your ref. (their quote / online order no.)'}</label><input class="po-in" type="text" value="${esc(PF.yourRef)}" oninput="PF.yourRef=this.value"></div>
       ${PF.isNew?`<div><label>Currency</label><select class="po-in" onchange="PF.cur=this.value;poRenderNew()">${['GBP','EUR','USD'].map(c=>`<option${PF.cur===c?' selected':''}>${c}</option>`).join('')}</select></div>`:`<div><label>Currency</label><div class="po-static">${PF.cur}</div></div>`}
     </div>
   </div>
@@ -2426,10 +2430,11 @@ function poRenderNew(){
       <div class="po-total">Total + VAT <b id="po-total"></b></div>
     </div>
   </div>
-  <div class="po-card"><label>Notes for the supplier (printed on the PO)</label><textarea class="po-in" rows="3" oninput="PF.notes=this.value">${esc(PF.notes)}</textarea></div>
-  <div class="po-card"><label>Notes to approver (not printed - only the approver sees these)</label><textarea class="po-in" rows="2" placeholder="e.g. Price has gone up since last order, or urgent for Friday's job" oninput="PF.apNote=this.value">${esc(PF.apNote||'')}</textarea></div>
+  <div class="po-card"><label>${PF.online?'Notes (just for us)':'Notes for the supplier (printed on the PO)'}</label><textarea class="po-in" rows="3" oninput="PF.notes=this.value">${esc(PF.notes)}</textarea></div>
+  ${PF.online?`<div class="po-card"><label>Order confirmation or other files (optional)</label><input type="file" multiple class="po-in" onchange="PF.files=[...this.files];document.getElementById('po-fl').textContent=PF.files.map(f=>f.name).join(', ')"><div class="po-hint" id="po-fl">${esc((PF.files||[]).map(f=>f.name).join(', '))}</div><div class="po-hint">Saved to SharePoint with the order. You can add more later from the order.</div></div>`:''}
+  <div class="po-card"${PF.online?' style="display:none"':''}><label>Notes to approver (not printed - only the approver sees these)</label><textarea class="po-in" rows="2" placeholder="e.g. Price has gone up since last order, or urgent for Friday's job" oninput="PF.apNote=this.value">${esc(PF.apNote||'')}</textarea></div>
   ${AM?`<div class="po-card"><label>Reason for the change (goes in the PO's history and to the approver)</label><textarea class="po-in" rows="2" placeholder="e.g. Supplier short on 10mm, swapped to 2 packs of 8mm" oninput="PF.amendReason=this.value">${esc(PF.amendReason||'')}</textarea></div>`:''}
-  <div class="po-actions"><button type="button" class="po-btn pri big" onclick="${AM?'poSubmitAmend()':'poSubmit()'}">${AM?(AM.self?'Save changes and make the new PDF':'Send changes for approval'):'Send for approval'}</button></div>`;
+  <div class="po-actions"><button type="button" class="po-btn pri big" onclick="${AM?'poSubmitAmend()':'poSubmit()'}">${AM?(AM.self?'Save changes and make the new PDF':'Send changes for approval'):PF.online?'Save online order':poSelfOK()&&poAllGlass(PF.lines)?'Save and email me the PDF':'Send for approval'}</button></div>`;
   const editing=!!document.getElementById('po-form'),sy=window.scrollY;
   poShow('<div id="po-form"></div>'+h);poTotals();if(editing)window.scrollTo(0,sy);
 }
@@ -2497,12 +2502,15 @@ async function poSubmit(){
   if(PF.lines.some(l=>l.glass&&!(Number(l.glass.sheets)>0)))errs.push('Glass lines need the number of packs and the sheets per pack');
   if(PF.lines.some(l=>l.roll&&!(Number(l.roll.m2)>0)))errs.push('Roll lines need the number of rolls, and the roll width and length');
   if(PF.lines.length!==lines.length)errs.push('Some lines are missing an item or a quantity - fill them in or remove them');
-  let self=false;try{self=await poSelfGlass(lines);}catch(e){if(e.message==='redirecting')return;}
-  if(!self&&!PF.checker)errs.push('Pick a checker (add one to the Checkers list if none show)');
+  const online=!!PF.online;
+  if(online&&!String(PF.yourRef||'').trim())errs.push('Put in their order number');
+  if(online&&(PF.files||[]).length&&!poCol('pos','Attachments'))errs.push('To attach files, the Purchase Orders list in SharePoint needs an "Attachments" column (Multiple lines of text, plain text). Add it and press Ctrl+F5, or save without the files.');
+  let self=false;if(!online)try{self=await poSelfGlass(lines);}catch(e){if(e.message==='redirecting')return;}
+  if(!self&&!online&&!PF.checker)errs.push('Pick a checker (add one to the Checkers list if none show)');
   if(errs.length){alert(errs.join('\n'));return;}
-  const chk=self?{name:me.name,email:me.email}:POD.checkers.find(c=>c.email===PF.checker);
+  const chk=online?{name:'',email:''}:self?{name:me.name,email:me.email}:POD.checkers.find(c=>c.email===PF.checker);
   const total=Math.round(poTotals()*100)/100;
-  if(!confirm(self?`This glass order doesn't need approving. Save it and email you the PDF?\n\n${PF.supplier} - ${poMoney(total,PF.cur)} + VAT`:`Send this PO to ${chk.name} for approval?\n\n${PF.supplier} - ${poMoney(total,PF.cur)} + VAT`))return;
+  if(!confirm(online?`Save this online order?\n\n${PF.supplier} - ${poMoney(total,PF.cur)} + VAT\nTheir order no. ${PF.yourRef}\n\nIt's recorded as ordered - no approval, and nothing is sent to the supplier.`:self?`This glass order doesn't need approving. Save it and email you the PDF?\n\n${PF.supplier} - ${poMoney(total,PF.cur)} + VAT`:`Send this PO to ${chk.name} for approval?\n\n${PF.supplier} - ${poMoney(total,PF.cur)} + VAT`))return;
   try{
     busy('Saving the PO...');step='saving the supplier';
     const supName=String(PF.supplier).trim();
@@ -2515,11 +2523,12 @@ async function poSubmit(){
     step='working out the PO number';let seq=await poNextSeq();step='saving the PO';
     const now=new Date().toISOString(),f={};
     const S=(d,v)=>poSet(f,'pos',d,v);
-    S('PO Number',PO_PREFIX+seq);S('PO Seq',seq);S('Status','Awaiting approval');S('Department',PF.dept);S('Supplier Name',supName);S('Supplier Email',PF.email);
+    S('PO Number',PO_PREFIX+seq);S('PO Seq',seq);S('Status',online?'Approved':'Awaiting approval');S('Department',PF.dept);S('Supplier Name',supName);S('Supplier Email',PF.email);
     S('Supplier Contact',PF.contact);S('Your Ref',PF.yourRef);S('Date Required',PF.required||null);if(poCol('pos','Delivery Time'))S('Delivery Time',PF.time||'');S('Notes',PF.notes);if(poCol('pos','Notes to Approver'))S('Notes to Approver',PF.apNote||'');S('Order Total',total);
     S('Carriage',Number(PF.carriage)||0);S('Currency',PF.cur);S('Raised By',me.name);S('Raised By Email',me.email);S('Checker Name',chk.name);
     S('Checker Email',chk.email);S('Submitted On',now);
-    const oldApp=poCol('pos','Approval Status');if(oldApp&&oldApp.choice&&(oldApp.choice.choices||[]).includes('Pending'))f[oldApp.name]='Pending';
+    if(online){S('Approved By','Online order (no approval needed)');S('Decided On',now);S('Date Ordered',now);}
+    const oldApp=poCol('pos','Approval Status');if(!online&&oldApp&&oldApp.choice&&(oldApp.choice.choices||[]).includes('Pending'))f[oldApp.name]='Pending';
     const created=await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items`,{method:'POST',body:JSON.stringify({fields:f})});
     // two people sending at the same moment could get the same number - check and move on one if so
     const again=await gall(`/sites/${SITE}/lists/${LISTS.pos}/items?$expand=fields&$top=999`);
@@ -2543,6 +2552,12 @@ async function poSubmit(){
     for(const l of lines.filter(l=>l.glass)){const z=l.glass.sizes[l.glass.sz],per=Number(l.glass.perPack)||0,col='Pack '+z.n;
       if(per>0&&per!==z.pack&&poCol('products',col)){const f={};poSet(f,'products',col,per);
         try{await gfetch(`/sites/${SITE}/lists/${LISTS.products}/items/${l.itemId}/fields`,{method:'PATCH',body:JSON.stringify(f)});z.pack=per;}catch(e){if(e.message==='redirecting')throw e;}}}
+    if(online){let attMsg='';
+      if((PF.files||[]).length){step='saving the attachments';busy('Saving the attachments...');
+        try{await poUploadAtt(created.id,PO_PREFIX+seq,PF.files,[]);}catch(e){if(e.message==='redirecting')throw e;attMsg=`\n\nThe files couldn't be saved (${e.message}). Open the order and use "Add attachment" to try again.`;}}
+      busy();await poLoadAll();PF=null;
+      alert(`${PO_PREFIX}${seq} is saved as an online order.`+attMsg);
+      return poView(created.id);}
     if(self){step='making the PDF';
       const r=await poApproveCore(created.id,me.name+' (glass order - no approval needed)',{self:true});
       busy();await poLoadAll();PF=null;
@@ -2649,17 +2664,20 @@ async function poView(id){
     const me=poMe(),st=p.status.toLowerCase(),am=p.pending;
     const isChecker=p.checkerEmail===me.email,isRaiser=p.raisedByEmail===me.email;
     const goods=lines.reduce((t,l)=>t+poLineTotal(l),0);
-    const rows=lines.map(l=>{const ch=l.list!==null&&Math.abs(l.price-l.list)>0.0005;
+    const RC=!!poCol('pos','Deliveries and Invoices'),RT=poRecTotals(lines,p.rec),showR=RC&&(p.rec.ev||[]).length>0;
+    const rows=RT.lines.map(l=>{const ch=l.list!==null&&Math.abs(l.price-l.list)>0.0005;
       return `<tr><td>${esc(l.desc)}${/one-off/i.test(l.type)?' <span class="po-tag oneoff">One-off</span>':''}${l.scode?`<div class="po-sub">Supplier code ${esc(l.scode)}</div>`:''}</td>
-      <td>${l.qty}${l.unit&&!l.desc.toLowerCase().includes(l.unit.toLowerCase())?' '+esc(l.unit):''}</td><td>${poMoney(l.price,p.cur)}${ch?`<div class="po-flag">List price ${poMoney(l.list,p.cur)}${/this po only/i.test(l.type)?' &middot; this PO only':' &middot; SGP Products will update'}</div>`:''}</td><td class="r">${poMoney(poLineTotal(l),p.cur)}</td></tr>`;}).join('');
+      <td>${l.qty}${l.unit&&!l.desc.toLowerCase().includes(l.unit.toLowerCase())?' '+esc(l.unit):''}</td><td>${poMoney(l.price,p.cur)}${ch?`<div class="po-flag">List price ${poMoney(l.list,p.cur)}${/this po only/i.test(l.type)?' &middot; this PO only':' &middot; SGP Products will update'}</div>`:''}</td>${showR?`<td>${poRecQty(l,l.recv)}</td><td>${poRecQty(l,l.inv)}</td>`:''}<td class="r">${poMoney(poLineTotal(l),p.cur)}</td></tr>`;}).join('');
     const changed=lines.filter(l=>l.list!==null&&Math.abs(l.price-l.list)>0.0005).length;
-    const trail=[
+    const trail=p.online?[
+      ['Ordered online',`${p.raisedBy} &middot; ${poDate(p.submittedOn,true)}${p.yourRef?' &middot; their order no. '+esc(p.yourRef):''}`,true],
+      ['Approval','Not needed - ordered on the supplier\'s website',true]]:[
       ['Raised',`${p.raisedBy} &middot; ${poDate(p.submittedOn,true)}`,true],
       ['Sent for approval',`To ${esc(p.checkerName)}`,true],
       [st==='rejected'?'Rejected':st==='cancelled'?'Cancelled':'Approved',p.decidedOn?`${esc(p.approvedBy)} &middot; ${poDate(p.decidedOn,true)}${p.rejected?`<br>"${esc(p.rejected)}"`:''}`:'Waiting',!!p.decidedOn],
-      ['PDF saved',p.pdf?`<a href="${esc(p.pdf)}" target="_blank" rel="noopener">Open the PO PDF</a>`:'Made when approved',!!p.pdf],
-      ['Goods received',poTruthy(p.goods)?(isNaN(Date.parse(p.goods))||typeof p.goods==='boolean'?'Yes':poDate(p.goods)):'Not yet',poTruthy(p.goods)],
-      ['Invoice received',poTruthy(p.invoice)?(isNaN(Date.parse(p.invoice))||typeof p.invoice==='boolean'?'Yes':poDate(p.invoice)):'Not yet',poTruthy(p.invoice)]];
+      ...(p.online&&!p.pdf?[]:[['PDF saved',p.pdf?`<a href="${esc(p.pdf)}" target="_blank" rel="noopener">Open the PO PDF</a>`:'Made when approved',!!p.pdf]]),
+      ['Goods received',!poTruthy(p.goods)&&p.rec.st.d==='part'?`Part delivered &middot; ${poMoney(RT.dueVal,p.cur)} still to come`:poTruthy(p.goods)?(isNaN(Date.parse(p.goods))||typeof p.goods==='boolean'?'Yes':poDate(p.goods)):'Not yet',poTruthy(p.goods)],
+      ['Invoice received',!poTruthy(p.invoice)&&p.rec.st.i==='part'?`Part invoiced &middot; ${poMoney(RT.invVal,p.cur)} left to invoice`:poTruthy(p.invoice)?(isNaN(Date.parse(p.invoice))||typeof p.invoice==='boolean'?'Yes':poDate(p.invoice)):'Not yet',poTruthy(p.invoice)]];
     let act='';
     if(st==='awaiting approval'){
       if(am)act=`<div class="po-card" style="border-left:4px solid #E2BB17"><h3>Changes waiting for approval (amendment ${am.n})</h3><div class="po-sub">Asked for by ${esc(am.byName)} &middot; ${poDate(am.when,true)}</div>
@@ -2674,19 +2692,21 @@ async function poView(id){
       else if(isRaiser||isChecker)act+=`<div class="po-actions"><button type="button" class="po-btn" onclick="poCancel('${p.id}')">Cancel this PO</button></div>`;
     }
     if(st==='approved'){
-      act=`<div class="po-actions">${!poTruthy(p.goods)?`<button type="button" class="po-btn" onclick="poMark('${p.id}','Goods received')">Mark goods received</button>`:''}
-        ${!poTruthy(p.invoice)?`<button type="button" class="po-btn" onclick="poMark('${p.id}','Invoice received')">Mark invoice received</button>`:''}
+      act=`<div class="po-actions">${RC?`${!RT.allD?`<button type="button" class="po-btn" onclick="poRecForm('${p.id}','d')">Record a delivery</button>`:''}${!RT.allI?`<button type="button" class="po-btn" onclick="poRecForm('${p.id}','i')">Record an invoice</button>`:''}`
+        :`${!poTruthy(p.goods)?`<button type="button" class="po-btn" onclick="poMark('${p.id}','Goods received')">Mark goods received</button>`:''}
+        ${!poTruthy(p.invoice)?`<button type="button" class="po-btn" onclick="poMark('${p.id}','Invoice received')">Mark invoice received</button>`:''}`}
         ${p.pdf?`<a class="po-btn pri" href="${esc(p.pdf)}" target="_blank" rel="noopener">Open PDF${poRevCount(p)?' (rev '+poRevCount(p)+')':''}</a>`:''}
-        <button type="button" class="po-btn" onclick="poAmendStart('${p.id}')">Amend this PO</button></div>`;
+        ${p.online?'':`<button type="button" class="po-btn" onclick="poAmendStart('${p.id}')">Amend this PO</button>`}</div>`+(showR?poRecCard(p,RT):'');
     }
+    if(poCol('pos','Attachments'))act+=poAttCard(p);
     const h=`<div class="po-top"><button type="button" class="po-btn" onclick="poHome('${isChecker&&st==='awaiting approval'?'waiting':'mine'}')">&#8592; All POs</button></div>
     <div class="po-cols"><div>
       <div class="po-card"><div class="po-head"><div><h2>${esc(p.number)} &middot; ${esc(p.supplier)}</h2>${poPill(p.label||p.status)}
         <div class="po-sub">Raised by ${esc(p.raisedBy)} &middot; ${esc(p.dept)} &middot; Goods required: ${p.required?poDate(p.required):'As soon as possible'}</div>
         <div class="po-sub">${esc(p.contact)}${p.email?' &middot; '+esc(p.email):''}${p.yourRef?' &middot; Your ref. '+esc(p.yourRef):''}</div></div>
         <div class="po-big">${poMoney(p.total,p.cur)}<div class="po-sub">+ VAT</div></div></div>
-        <table class="po-tbl"><thead><tr><th>Item</th><th>Qty</th><th>Each</th><th class="r">Total</th></tr></thead><tbody>${rows}
-        ${p.carriage?`<tr><td colspan="3">Carriage</td><td class="r">${poMoney(p.carriage,p.cur)}</td></tr>`:''}</tbody></table>
+        <table class="po-tbl"><thead><tr><th>Item</th><th>Qty</th><th>Each</th>${showR?'<th>Received</th><th>Invoiced</th>':''}<th class="r">Total</th></tr></thead><tbody>${rows}
+        ${p.carriage?`<tr><td colspan="${showR?5:3}">Carriage</td><td class="r">${poMoney(p.carriage,p.cur)}</td></tr>`:''}</tbody></table>
         ${p.apNote?`<div class="po-note" style="background:#FBF3D2;border-left:4px solid #E2BB17"><b>Note to approver</b><br>${esc(p.apNote)}</div>`:''}
         ${p.notes?`<div class="po-note"><b>Notes for the supplier</b><br>${esc(p.notes)}</div>`:''}
         ${Math.abs(goods+p.carriage-p.total)>0.01?`<div class="po-warn">The lines add up to ${poMoney(goods+p.carriage,p.cur)}, not ${poMoney(p.total,p.cur)}.</div>`:''}
@@ -3022,6 +3042,107 @@ async function poAmendWithdraw(id){
 }
 
 
+// ── part deliveries and invoices (Becks 8 Dec: big orders called off over months) ──
+// Stored on the PO in "Deliveries and Invoices" (multi-line text) as {ev:[{k:'d'|'i',id,date,ref,by,lines:{lineItemId:qty}}],st:{d,i,due}}
+function poParseRec(v){let o=null;try{o=v?JSON.parse(String(v).replace(/<[^>]*>/g,'')):null;}catch(e){}o=o&&typeof o==='object'?o:{};o.ev=Array.isArray(o.ev)?o.ev:[];o.st=o.st||{};return o;}
+function poParseAtt(v){try{const a=v?JSON.parse(String(v).replace(/<[^>]*>/g,'')):[];return Array.isArray(a)?a:[];}catch(e){return[];}}
+// what a line is counted in: glass in sheets, rolls in rolls, everything else in its own quantity
+function poRecUnit(l){const g=poGlassParts(l);if(g)return{lab:'sheets',per:l.qty/g.pcs,n:g.pcs};
+  const r=String(l.desc||'').match(/ - (\d+(?:\.\d+)?) rolls? x \d+(?:\.\d+)?mm x \d+(?:\.\d+)?m$/);if(r&&Number(r[1])>0)return{lab:'rolls',per:l.qty/Number(r[1]),n:Number(r[1])};
+  return{lab:l.unit&&!/^each$/i.test(l.unit)?l.unit:'',per:1,n:l.qty};}
+function poRecN(x){return Math.round(x*1000)/1000;}
+function poRecQty(l,q){const u=poRecUnit(l);return `${poRecN(q/u.per)}${u.lab?' '+esc(u.lab):''}`;}
+function poRecTotals(lines,rec){const by={},E=1e-6;
+  (rec&&rec.ev||[]).forEach(e=>Object.entries(e.lines||{}).forEach(([id,q])=>{const o=by[id]=by[id]||{d:0,i:0};o[e.k]=(o[e.k]||0)+(Number(q)||0);}));
+  const L=lines.map(l=>{const o=by[l.itemId]||{d:0,i:0};return{...l,recv:o.d,inv:o.i,toCome:Math.max(0,l.qty-o.d),toInv:Math.max(0,l.qty-o.i)};});
+  const val=(l,q)=>l.qty>0?poLineTotal(l)*q/l.qty:0;
+  return{lines:L,allD:L.length>0&&L.every(l=>l.recv>=l.qty-E),anyD:L.some(l=>l.recv>E),allI:L.length>0&&L.every(l=>l.inv>=l.qty-E),anyI:L.some(l=>l.inv>E),
+    dueVal:Math.round(L.reduce((t,l)=>t+val(l,l.toCome),0)*100)/100,invVal:Math.round(L.reduce((t,l)=>t+val(l,l.toInv),0)*100)/100};}
+function poRecCard(p,RT){
+  const ev=(p.rec.ev||[]).slice().sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const byId=Object.fromEntries(RT.lines.map(l=>[String(l.itemId),l]));
+  return `<div class="po-card"><h3>Deliveries and invoices</h3>
+    <div class="po-sub" style="margin-bottom:8px">${RT.allD?'Everything has been delivered.':`<b>Still to come: ${poMoney(RT.dueVal,p.cur)}</b> &middot; `+RT.lines.filter(l=>l.toCome>1e-6).map(l=>`${esc(l.desc.replace(/ - .*$/,''))}: ${poRecQty(l,l.toCome)}`).join(', ')}
+    <br>${RT.allI?'Everything has been invoiced.':`<b>Left to invoice: ${poMoney(RT.invVal,p.cur)}</b>`}</div>
+    ${ev.map(e=>`<div class="po-tr po-ok"><i></i><div><b>${e.k==='d'?'Delivery':'Invoice'} &middot; ${poDate(e.date)}${e.ref?' &middot; '+(e.k==='i'?'invoice ':'note ')+esc(e.ref):''}</b>
+      <div class="po-sub">${Object.entries(e.lines||{}).map(([id,q])=>{const l=byId[String(id)];return l?`${esc(l.desc.replace(/ - .*$/,''))}: ${poRecQty(l,Number(q))}`:'';}).filter(Boolean).join(', ')}</div>
+      <div class="po-sub">${esc(e.by||'')} &middot; <a href="#" onclick="poRecUndo('${p.id}','${esc(e.id)}');return false">Remove</a></div></div></div>`).join('')}</div>`;}
+async function poRecForm(id,k){
+  try{busy('Loading...');const p=await poFresh(id);const lines=await poLinesLive(id);busy();
+    if(!p){alert('That PO could not be found.');return;}
+    const RT=poRecTotals(lines,p.rec),D=k==='d';
+    const def=l=>{const u=poRecUnit(l);const q=D?l.toCome:(l.recv-l.inv>1e-6?l.recv-l.inv:l.toInv);return poRecN(Math.max(0,q)/u.per);};
+    const rows=RT.lines.map(l=>{const u=poRecUnit(l);return `<tr><td>${esc(l.desc)}</td><td>${poRecN(u.n)}${u.lab?' '+esc(u.lab):''}</td><td>${poRecQty(l,D?l.recv:l.inv)}</td>
+      <td><input class="po-in po-rq" type="number" min="0" step="any" style="width:110px" data-line="${l.itemId}" data-per="${u.per}" data-left="${poRecN((D?l.toCome:l.toInv)/u.per)}" data-def="${def(l)}" value="${def(l)||''}" placeholder="0"> ${u.lab?esc(u.lab):''}</td></tr>`;}).join('');
+    poShow(`<div class="po-top"><h2>${D?'Record a delivery':'Record an invoice'} &middot; ${esc(p.number)}</h2><button type="button" class="po-btn" onclick="poView('${p.id}')">Cancel</button></div>
+      <div class="po-card"><div class="po-sub" style="margin-bottom:10px">${esc(p.supplier)} &middot; ${D?'Put in what arrived this time. Anything not ticked off stays on the PO as still to come.':'Put in what this invoice covers. Check it against the PO prices before you save.'}</div>
+      <div class="po-grid"><div><label>${D?'Date delivered':'Invoice date'}</label><input id="po-rd" class="po-in" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+      <div><label>${D?'Delivery note no. (optional)':'Invoice number'}</label><input id="po-rr" class="po-in" type="text"></div></div></div>
+      <div class="po-card"><table class="po-tbl"><thead><tr><th>Item</th><th>Ordered</th><th>${D?'Received so far':'Invoiced so far'}</th><th>${D?'This delivery':'This invoice'}</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="po-actions" style="margin-top:8px"><button type="button" class="po-btn" onclick="document.querySelectorAll('.po-rq').forEach(i=>i.value=i.dataset.left>0?i.dataset.left:'')">Everything left</button><button type="button" class="po-btn" onclick="document.querySelectorAll('.po-rq').forEach(i=>i.value='')">Clear</button></div></div>
+      <div class="po-actions"><button type="button" class="po-btn pri big" onclick="poRecSave('${p.id}','${k}')">${D?'Save delivery':'Save invoice'}</button></div>`);
+  }catch(e){busy();if(e.message!=='redirecting')alert('Could not open that:\n\n'+e.message);}
+}
+async function poRecSave(id,k){
+  const D=k==='d',date=(document.getElementById('po-rd')||{}).value||new Date().toISOString().slice(0,10),ref=String((document.getElementById('po-rr')||{}).value||'').trim();
+  const q={};let over=[];
+  document.querySelectorAll('.po-rq').forEach(i=>{const n=Number(i.value)||0;if(n>0){q[i.dataset.line]=Math.round(n*Number(i.dataset.per)*10000)/10000;if(n>Number(i.dataset.left)+1e-6)over.push(i.closest('tr').cells[0].textContent.replace(/ - .*$/,''));}});
+  if(!Object.keys(q).length){alert(D?'Put in how much arrived on at least one line.':'Put in what the invoice covers on at least one line.');return;}
+  if(!D&&!ref){alert('Put in the invoice number.');return;}
+  if(over.length&&!confirm(`That's more than ${D?'is still to come':'is left to invoice'} for:\n\n${over.join('\n')}\n\nSave it anyway?`))return;
+  try{busy('Saving...');const p=await poFresh(id);const lines=await poLinesLive(id);
+    const rec=poParseRec(JSON.stringify(p.rec));rec.ev.push({k,id:Date.now().toString(36),date,ref,by:poMe().name,lines:q});
+    await poRecWrite(p,rec,lines);busy();await poLoadAll();poView(id);}
+  catch(e){busy();if(e.message!=='redirecting')alert('Could not save that:\n\n'+e.message);}
+}
+async function poRecUndo(id,eid){
+  if(!confirm('Remove this entry? The amounts go back to still to come / left to invoice.'))return;
+  try{busy('Saving...');const p=await poFresh(id);const lines=await poLinesLive(id);
+    const rec=poParseRec(JSON.stringify(p.rec));rec.ev=rec.ev.filter(e=>String(e.id)!==String(eid));
+    await poRecWrite(p,rec,lines);busy();await poLoadAll();poView(id);}
+  catch(e){busy();if(e.message!=='redirecting')alert('Could not remove that:\n\n'+e.message);}
+}
+function poDoneVal(c){const t=poType(c);if(t==='bool')return true;if(t==='date')return new Date().toISOString();if(t==='choice')return (c.choice.choices||['Yes']).find(x=>/yes|received/i.test(x))||c.choice.choices[0];return 'Yes - '+new Date().toLocaleDateString('en-GB');}
+// saves the log, and keeps Goods received / Invoice received / Status in step, so lists and the overview still work
+async function poRecWrite(p,rec,lines){
+  const t=poRecTotals(lines,rec);
+  rec.st={d:t.allD?'all':t.anyD?'part':'',i:t.allI?'all':t.anyI?'part':'',due:t.dueVal,left:t.invVal};
+  const f={};poSet(f,'pos','Deliveries and Invoices',JSON.stringify(rec));
+  const done=(col,on,was)=>{const c=poCol('pos',col);if(!c||poType(c)==='calc')return;if(on&&!poTruthy(was))f[c.name]=poDoneVal(c);else if(!on&&poTruthy(was))f[c.name]=poType(c)==='bool'?false:null;};
+  done('Goods received',t.allD,p.goods);done('Invoice received',t.allI,p.invoice);
+  const ns=t.allI?'Invoiced':t.allD?'Goods received':'Approved',sc=poCol('pos','Status');
+  if(sc&&(poType(sc)!=='choice'||sc.choice.allowTextEntry||(sc.choice.choices||[]).some(x=>x.toLowerCase()===ns.toLowerCase())))poSet(f,'pos','Status',ns);
+  await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items/${p.id}/fields`,{method:'PATCH',body:JSON.stringify(f)});
+}
+
+// ── attachments: order confirmations, delivery notes, invoices - saved in SharePoint next to the PO PDFs ──
+function poAttCard(p){const a=p.att||[];
+  return `<div class="po-card"><h3>Attachments</h3>${a.length?a.map(x=>`<div class="po-tr po-ok"><i></i><div><b><a href="${esc(x.url||'#')}" target="_blank" rel="noopener">${esc(x.name)}</a></b><div class="po-sub">${esc(x.by||'')}${x.when?' &middot; '+poDate(x.when):''}</div></div></div>`).join(''):'<div class="po-sub">Nothing attached yet.</div>'}
+    <div class="po-actions" style="margin-top:8px"><label class="po-btn" style="cursor:pointer">Add attachment<input type="file" multiple style="display:none" onchange="poAttAdd('${p.id}',this.files)"></label></div></div>`;}
+function poFileBuf(f){return f.arrayBuffer?f.arrayBuffer():new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsArrayBuffer(f);});}
+async function poUploadAtt(id,number,files,existing){
+  const out=(existing||[]).slice(),me=poMe();
+  for(const fl of files){
+    if(fl.size>50*1024*1024)throw new Error(`${fl.name} is over 50MB`);
+    const fname=`${number} - ${String(fl.name).replace(/[\\/:*?"<>|#%]/g,'_')}`;
+    const path=(PO_FOLDER+'/Attachments').split('/').concat(fname).map(encodeURIComponent).join('/');
+    const up=await gfetch(`/sites/${SITE}/drive/root:/${path}:/content?@microsoft.graph.conflictBehavior=rename`,{method:'PUT',body:await poFileBuf(fl),headers:{'Content-Type':fl.type||'application/octet-stream'}});
+    out.push({name:fl.name,url:up.webUrl||'',by:me.name,when:new Date().toISOString()});}
+  const f={};poSet(f,'pos','Attachments',JSON.stringify(out));
+  await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items/${id}/fields`,{method:'PATCH',body:JSON.stringify(f)});
+}
+async function poAttAdd(id,files){files=[...(files||[])];if(!files.length)return;
+  try{busy('Saving '+files.length+' file'+(files.length>1?'s':'')+'...');const p=await poFresh(id);await poUploadAtt(id,p.number,files,p.att);busy();await poLoadAll();poView(id);}
+  catch(e){busy();if(e.message!=='redirecting')alert('Could not save the file:\n\n'+e.message);}
+}
+
+// ── Pete's glass orders: say on the form whether it needs approving ──
+function poSelfOK(){return !!(PF&&!PF.online&&!PF.amend&&PF.selfList&&PF.selfList.includes(poMe().email));}
+function poSelfNote(){if(!poSelfOK())return '';
+  return poAllGlass(PF.lines)?`<div class="po-note" style="background:#E5F4E4;margin:0 0 6px;font-size:13px">Glass-only order: <b>no approval needed</b>. The PDF comes straight to you.</div>`
+    :`<div class="po-note" style="background:#FBF3D2;margin:0 0 6px;font-size:13px">Only orders where every line is glass (picked as a stock item, in packs) skip approval. ${PF.lines.length?'This one has other items, so it goes to the checker.':''}</div>`;}
+
+
 // ═══════════════════════════════════════════════════════════════
 // DASHBOARD  (read-only overview: POs, low stock, price changes, stocktake archive)
 // ═══════════════════════════════════════════════════════════════
@@ -3120,7 +3241,7 @@ function dashRender(){
   <!-- Becks 7 Dec: the stock search is its own screen now (Stock check) -->
   <!-- Becks 24 Nov: deliveries near the top -->
   <section class="db-card" id="db-open"><div class="db-h"><h3>Waiting on delivery or invoice</h3><span class="po-sub">Approved POs not yet marked delivered or invoiced</span></div>
-      ${awaitingGoods.length||awaitingInv.length?[...awaitingGoods.map(p=>({p,t:'Not delivered',d:xOverdue(p)})).sort((a,b)=>b.d-a.d),...awaitingInv.map(p=>({p,t:'No invoice',d:0}))].slice(0,10).map(x=>`<button type="button" class="db-row${x.d?' db-late-row':''}" onclick="dashOpenPO('${x.p.id}')"><div><b>${esc(x.p.number)}</b> &middot; ${esc(x.p.supplier)}<div class="po-sub">Approved ${poDate(x.p.decidedOn)}${x.p.required?` &middot; due ${poDate(x.p.required)}`:''}</div></div><div class="db-r">${poMoney(x.p.total,x.p.cur)}<span class="po-pill ${x.d?'bad':x.t==='No invoice'?'off':'wait'}">${x.d?`Overdue ${x.d} day${x.d===1?'':'s'}`:x.t}</span></div></button>`).join(''):empty('Everything approved has been delivered and invoiced.')}</section>
+      ${awaitingGoods.length||awaitingInv.length?[...awaitingGoods.map(p=>({p,t:p.rec&&p.rec.st&&p.rec.st.d==='part'?'Part delivered':'Not delivered',d:xOverdue(p)})).sort((a,b)=>b.d-a.d),...awaitingInv.map(p=>({p,t:'No invoice',d:0}))].slice(0,10).map(x=>`<button type="button" class="db-row${x.d?' db-late-row':''}" onclick="dashOpenPO('${x.p.id}')"><div><b>${esc(x.p.number)}</b> &middot; ${esc(x.p.supplier)}<div class="po-sub">Approved ${poDate(x.p.decidedOn)}${x.p.required?` &middot; due ${poDate(x.p.required)}`:''}${x.p.rec&&x.p.rec.st&&x.p.rec.st.d==='part'?` &middot; <b>${poMoney(x.p.rec.st.due||0,x.p.cur)} still to come</b>`:''}</div></div><div class="db-r">${poMoney(x.p.total,x.p.cur)}<span class="po-pill ${x.d?'bad':x.t==='No invoice'?'off':'wait'}">${x.d?`Overdue ${x.d} day${x.d===1?'':'s'}`:x.t}</span></div></button>`).join(''):empty('Everything approved has been delivered and invoiced.')}</section>
   <div class="db-grid">
     <section class="db-card" id="db-low"><div class="db-h"><h3>Low stock</h3><span class="po-sub">Newest count of each item${weekLast?` &middot; weekly check ${wkDay(weekLast)}`:''}${latest?` &middot; ${esc(latest.title)} count`:''}</span></div>
       ${!hasReorder?empty('No reorder points set yet. Add a <b>Reorder Point</b> to items in SGP Products (glass in m&sup2;) and anything at or below it shows here, with a button to order it.')
@@ -3133,8 +3254,8 @@ function dashRender(){
     <section class="db-card" id="db-spend"><div class="db-h"><h3>Spend this month by department</h3><span class="po-sub">GBP, ex VAT</span></div>
       ${Object.keys(byDept).length?(()=>{const mx=Math.max(...Object.values(byDept));return Object.entries(byDept).sort((a,b)=>b[1]-a[1]).map(([d,v])=>`<div class="db-bar"><span>${esc(d)}</span><i><b style="width:${Math.max(3,Math.round(v/mx*100))}%"></b></i><em>${poMoney(v,'GBP')}</em></div>`).join('');})():empty('No approved POs this month yet.')}</section>
     <section class="db-card"><div class="db-h"><h3>Price changes</h3></div>
-      ${sched.length?`<div class="db-sub">Coming up (switch over automatically on the date)</div><table class="po-tbl"><tbody>${sched.slice(0,6).map(p=>`<tr><td><b>${esc(p.name)}</b><div class="po-sub">${esc(p.supplier)}</div></td><td>${(()=>{const t=schedTot(p),ns=hasNs(p),np=Number(p.newPrice),lab=(b,sv)=>ns&&sv?`${poMoney(b,p.cur)} <span class="po-sub" style="display:inline">+ ${poMoney(sv,p.cur)} silver</span>`:poMoney(b+(ns?sv:0),p.cur);
-        return `${lab(p.price,p.silver)} &rarr; <b class="${t.to>t.from?'db-up':'db-down'}">${lab(np,Number(p.newSilver)||0)}</b>${ns&&Math.abs(np-p.price)<0.0001?'<div class="po-sub">silver surcharge change</div>':''}`;})()}</td><td class="r" style="white-space:nowrap">${p.eff?'from '+poDate(p.eff):''}</td></tr>`).join('')}</tbody></table>`:''}
+      ${sched.length?`<div class="db-sub">Coming up (switch over automatically on the date)</div>${sched.some(p=>!p.eff)?'<div class="po-warn" style="margin:6px 0">Some of these have a new price but <b>no start date</b>, so they\'ll never switch over and don\'t show in Glass prices. Add the date in <b>Effective From</b> in SGP Products, or schedule them again in Glass prices with a date.</div>':''}<table class="po-tbl"><tbody>${sched.slice(0,6).map(p=>`<tr><td><b>${esc(p.name)}</b><div class="po-sub">${esc(p.supplier)}</div></td><td>${(()=>{const t=schedTot(p),ns=hasNs(p),np=Number(p.newPrice),lab=(b,sv)=>ns&&sv?`${poMoney(b,p.cur)} <span class="po-sub" style="display:inline">+ ${poMoney(sv,p.cur)} silver</span>`:poMoney(b+(ns?sv:0),p.cur);
+        return `${lab(p.price,p.silver)} &rarr; <b class="${t.to>t.from?'db-up':'db-down'}">${lab(np,Number(p.newSilver)||0)}</b>${ns&&Math.abs(np-p.price)<0.0001?'<div class="po-sub">silver surcharge change</div>':''}`;})()}</td><td class="r" style="white-space:nowrap">${p.eff?'from '+poDate(p.eff):'<b class="db-late" title="New Price is set in SGP Products but Effective From is blank, so it will never switch over">No start date</b>'}</td></tr>`).join('')}</tbody></table>`:''}
       ${applied.length?`<div class="db-sub">Took effect - now the Last Price</div><table class="po-tbl"><tbody>${applied.map(a=>`<tr><td><b>${esc(a.name)}</b><div class="po-sub">${esc(a.supplier)}</div></td><td>${poMoney(a.from,a.cur)} &rarr; <b class="${a.to>a.from?'db-up':'db-down'}">${poMoney(a.to,a.cur)}</b></td><td class="r">${poDate(a.eff)}</td></tr>`).join('')}</tbody></table>`:''}
       <div class="db-sub">Changed on POs in the last 60 days</div>
       ${changes.length?`<table class="po-tbl"><tbody>${changes.slice(0,8).map(c=>`<tr><td><b>${esc(c.l.desc)}</b><div class="po-sub">${esc(c.po.supplier)} &middot; ${esc(c.po.number)}</div></td><td>${poMoney(c.l.list,c.po.cur)} &rarr; <b class="${c.l.price>c.l.list?'db-up':'db-down'}">${poMoney(c.l.price,c.po.cur)}</b></td><td class="r">${poDate(c.po.decidedOn)}</td></tr>`).join('')}</tbody></table>`:empty('No price changes on recent POs.')}</section>
