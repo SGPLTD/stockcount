@@ -721,7 +721,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 7 Dec 2026 &middot; 14:55</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 8 Dec 2026 &middot; 08:50</div></div>
 </div>
 </div>
 
@@ -1002,7 +1002,7 @@ function renderGlass(f=''){
         const npb=gNoPrice(i,s),hasc=p.sizes.some(sz=>(gs[i][s]?.[sz]||0)>0);
         h+=`<div class="sup-block${npb?' np':''}${npb&&hasc?' np-hit':''}" id="sb${i}_${si}"><div class="sup-name ${SCLS[si]}">${s}${npb?'<span class="np-tag">no price</span>':''}</div><div class="size-row">`;
         p.sizes.forEach((sz,szi)=>{
-          const ns=p.nonStd&&szi===2;
+          const ns=p.nonStd&&!['6000','2550','2250'].includes(String(sz).replace(/mm$/i,''));
           const v=gs[i][s]?.[sz]||'';
           h+=`<div class="size-cell${ns?' nonstd-cell':''}">
             <div class="size-lbl${ns?' nonstd':''}">${sz}${ns?'*':''}</div>
@@ -1222,7 +1222,7 @@ function generateMonthlyPDF(){
             p.sizes.forEach(sz=>{
               const v=gs[i][s]?.[sz]||0;
               if(v>0){
-                const nsNote=(p.nonStd && sz===p.sizes[2])?' (NS)':'';
+                const nsNote=(p.nonStd && !['6000','2550','2250'].includes(String(sz).replace(/mm$/i,'')))?' (NS)':'';
                 body.push([first?p.product:'', s, sz+'mm'+nsNote, String(v)]);
                 first=false;
               }
@@ -2255,6 +2255,8 @@ async function poLoadAll(){
     gall(`/sites/${SITE}/lists/${LISTS.checkers}/items?$expand=fields&$top=999`)]);
   POD.pos=pos.map(poMap).sort((a,b)=>(b.seq||0)-(a.seq||0)||Number(b.id)-Number(a.id));
   const g=(it,d)=>poGet(it,'products',d);
+  POD.rawSup=prods.map(it=>({supplier:String(g(it,'Supplier Name')||'').trim(),name:String(g(it,'Item Description')||'').trim(),
+      active:!/^no$/i.test(String(g(it,'Active')||'Yes')),orderable:!/^no$/i.test(String(g(it,'Orderable On PO')||'Yes'))})).filter(x=>x.supplier);
   POD.products=prods.map(it=>({itemId:it.id,pid:String(g(it,'Product ID')||'').trim(),name:String(g(it,'Item Description')||'').trim(),
       code:String(g(it,'Item Code')||'').trim(),supplier:String(g(it,'Supplier Name')||'').trim(),price:effPrice(g(it,'Last Price'),g(it,'New Price'),g(it,'Effective From')),
       cur:String(g(it,'Currency')||'GBP').trim().toUpperCase(),unit:String(g(it,'Unit')||'').trim(),cat:String(g(it,'Category')||'').trim(),
@@ -2355,9 +2357,17 @@ function poSupProducts(){const s=poSupKey(PF.supplier);return s?POD.products.fil
 // when a supplier has no products, show the nearest Supplier Names used in SGP Products, so a typo is easy to spot
 function poSupHint(){
   if(!PF.supplier||poSupProducts().length)return '';
-  const s=poSupKey(PF.supplier),names=[...new Set(POD.products.map(p=>p.supplier))];
-  const near=names.filter(n=>{const k=poSupKey(n);return k&&(k.includes(s.slice(0,5))||s.includes(k.slice(0,5)));}).slice(0,5);
-  return `<div class="po-warn" style="margin-top:6px">No products in SGP Products have the supplier <b>${esc(PF.supplier)}</b>.${near.length?` Closest supplier names there: ${near.map(n=>'<b>'+esc(n)+'</b>').join(', ')}. Make the Supplier Name in SGP Products match the Suppliers list.`:' Check the Supplier Name column in SGP Products.'}</div>`;
+  const s=poSupKey(PF.supplier),raw=(POD.rawSup||[]).filter(x=>poSupKey(x.supplier)===s);
+  const off=raw.filter(x=>!x.active).length,noPo=raw.filter(x=>x.active&&!x.orderable).length,noName=raw.filter(x=>x.active&&x.orderable&&!x.name).length;
+  if(raw.length){
+    const why=[off?`${off} marked Active = No`:'',noPo?`${noPo} marked Orderable On PO = No`:'',noName?`${noName} with no Item Description`:''].filter(Boolean).join(', ');
+    return `<div class="po-warn" style="margin-top:6px">${raw.length} product${raw.length>1?'s':''} in SGP Products ${raw.length>1?'are':'is'} for <b>${esc(PF.supplier)}</b> but hidden from POs: ${why}. Change ${raw.length>1?'them':'it'} in SGP Products if they should be orderable, or add one-off items below.</div>`;}
+  // nearest spellings: share a word of 4+ letters, or the first 5 letters
+  const words=n=>String(n||'').toLowerCase().replace(/&/g,' ').split(/[^a-z0-9]+/).filter(w=>w.length>=4&&!/^(ltd|limited|glass|group|trade|supplies|services)$/.test(w));
+  const mine=words(PF.supplier),names=[...new Set((POD.rawSup||POD.products).map(p=>p.supplier))];
+  const near=names.filter(n=>{const k=poSupKey(n);return k&&k!==s&&(k.includes(s.slice(0,5))||s.includes(k.slice(0,5))||words(n).some(w=>mine.includes(w)));}).slice(0,5);
+  if(near.length)return `<div class="po-warn" style="margin-top:6px">No products in SGP Products are set up for <b>${esc(PF.supplier)}</b>. Similar supplier names there: ${near.map(n=>'<b>'+esc(n)+'</b>').join(', ')}. If one of those is this supplier, make the Supplier Name in SGP Products match the Suppliers list exactly.</div>`;
+  return `<div class="po-note" style="margin-top:6px;font-size:13px;color:var(--muted,#667)">No stock items are set up for <b>${esc(PF.supplier)}</b> yet, which is fine. Use <b>+ Add one-off item</b>, and tick <i>Add to products for next time</i> for anything you'll order again.</div>`;
 }
 function poRenderNew(){
   const sups=POD.suppliers.map(s=>`<option value="${esc(s.name)}"${!PF.isNew&&PF.supplier===s.name?' selected':''}>${esc(s.name)}</option>`).join('');
