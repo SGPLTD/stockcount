@@ -721,7 +721,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 8 Dec 2026 &middot; 08:50</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 8 Dec 2026 &middot; 10:20</div></div>
 </div>
 </div>
 
@@ -2263,6 +2263,7 @@ async function poLoadAll(){
       scode:String(g(it,'Supplier Code')||'').trim(),perM2:/m²|m2/i.test(String(g(it,'Price Basis')||'')),
       // glass is ordered in packs: sheet sizes with their m² and sheets per pack (Pack 1-3 go with Size 1-3)
       sizes:[1,2,3].map(n=>({n,label:String(g(it,'Size '+n+' Label')||'').trim(),m2:Number(g(it,'Size '+n+' m2'))||0,pack:Number(g(it,'Pack '+n))||0})).filter(z=>z.label&&z.m2>0),
+      rw:Number(g(it,'Roll Width mm'))||0,rl:Number(g(it,'Roll Length mm'))||0,
       active:!/^no$/i.test(String(g(it,'Active')||'Yes')),orderable:!/^no$/i.test(String(g(it,'Orderable On PO')||'Yes'))}))
     .filter(p=>p.name&&p.active&&p.orderable&&p.supplier).sort((a,b)=>a.name.localeCompare(b.name));
   const s=(it,d)=>poGet(it,'suppliers',d);
@@ -2382,11 +2383,16 @@ function poRenderNew(){
         <div><label>Sheet size</label><select class="po-in" onchange="poGlass(${i},'sz',this.value)">${G.sizes.map((z,k)=>`<option value="${k}"${k===G.sz?' selected':''}>${esc(z.label)}</option>`).join('')}</select></div>
         <div><label>Packs</label><input class="po-in" type="number" min="0" step="1" value="${esc(G.packs)}" oninput="poGlass(${i},'packs',this.value)"></div>
         <div><label>Sheets per pack</label><input class="po-in" type="number" min="0" step="1" value="${esc(G.perPack)}" oninput="poGlass(${i},'perPack',this.value)"></div>
-        <div class="po-glass-sum" id="pogs${i}">${poGlassNote(l)}</div>${typeof poGpHint==='function'?poGpHint(l):''}</div>`:'';
+        <div class="po-glass-sum" id="pogs${i}">${poGlassNote(l)}</div>${typeof poGpHint==='function'?poGpHint(l):''}</div>`
+      :l.roll?`<div class="po-glass">
+        <div><label>Rolls</label><input class="po-in" type="number" min="0" step="1" value="${esc(l.roll.rolls)}" oninput="poRoll(${i},'rolls',this.value)"></div>
+        <div><label>Roll width mm</label><input class="po-in" type="number" min="0" step="1" value="${esc(l.roll.w)}" oninput="poRoll(${i},'w',this.value)"></div>
+        <div><label>Roll length m</label><input class="po-in" type="number" min="0" step="any" value="${esc(l.roll.len)}" oninput="poRoll(${i},'len',this.value)"></div>
+        <div class="po-glass-sum" id="pogs${i}">${poRollNote(l)}</div></div>`:'';
     return `<div class="po-line${l.type==='oneoff'?' oneoff':''}">
       <div class="po-l-desc"><span class="po-tag ${l.type}">${l.type==='stock'?'Stock item':'One-off'}</span>${descCell}${glassRow}</div>
       <div><label>Supplier code</label><input class="po-in" type="text" value="${esc(l.scode)}" oninput="PF.lines[${i}].scode=this.value"></div>
-      <div><label>Qty${l.unit==='m²'?' (m²)':''}</label>${G?`<div class="po-static" id="pogq${i}">${l.qty||0}</div>`:`<input class="po-in" type="number" min="0" step="any" value="${l.qty}" oninput="PF.lines[${i}].qty=this.value;poTotals()">`}</div>
+      <div><label>Qty${l.unit==='m²'?' (m²)':''}</label>${G||l.roll?`<div class="po-static" id="pogq${i}">${l.qty||0}</div>`:`<input class="po-in" type="number" min="0" step="any" value="${l.qty}" oninput="PF.lines[${i}].qty=this.value;poTotals()">`}</div>
       <div><label>${l.unit==='m²'?'Per m²':'Each'} (${poSym(PF.cur)})</label><input class="po-in" type="number" min="0" step="0.001" value="${l.price}" oninput="PF.lines[${i}].price=this.value;poTotals();poFlag(${i})">
         <div class="po-flag" id="pof${i}">${poFlagHtml(i)}</div></div>
       <div class="po-l-tot"><label>Total</label><b id="pol${i}">${poMoney(poLineTotal(l),PF.cur)}</b></div>
@@ -2436,9 +2442,10 @@ function poPickSupplier(v){
 function poAddLine(type){PF.lines.push({type,pid:'',desc:'',code:'',scode:'',qty:'',price:'',list:null,unit:'',cat:'',add:false});poRenderNew();}
 function poPickProduct(i,pid){const p=POD.products.find(x=>x.pid===pid);const l=PF.lines[i];
   if(!p){Object.assign(l,{pid:'',desc:'',code:'',price:'',list:null,unit:'',cat:''});}
-  else{Object.assign(l,{pid:p.pid,desc:p.name,code:p.code,scode:l.scode||p.scode,price:p.price,list:p.price,unit:p.perM2?'m²':p.unit,cat:p.cat,itemId:p.itemId,glass:null});
+  else{Object.assign(l,{pid:p.pid,desc:p.name,code:p.code,scode:l.scode||p.scode,price:p.price,list:p.price,unit:p.perM2?'m²':p.unit,cat:p.cat,itemId:p.itemId,glass:null,roll:null});
     if(p.perM2&&p.sizes.length){l.glass={base:p.name,sizes:p.sizes,sz:0,packs:'',perPack:p.sizes[0].pack||''};poGlassCalc(l);
-      if(typeof gpEnsure==='function'&&!(GP&&GP.rows))gpEnsure().then(()=>{if(document.getElementById('po-form'))poRenderNew();}).catch(()=>{});}}
+      if(typeof gpEnsure==='function'&&!(GP&&GP.rows))gpEnsure().then(()=>{if(document.getElementById('po-form'))poRenderNew();}).catch(()=>{});}
+    else if(p.perM2&&p.rw){l.roll={base:p.name,w:p.rw,len:p.rl?Math.round(p.rl)/1000:'',rolls:'',rl0:p.rl};poRollCalc(l);}}
   poRenderNew();}
 // packs x sheets per pack = sheets; sheets x sheet m² = the m² the PO is priced on
 function poGlassCalc(l){const G=l.glass;if(!G)return;const z=G.sizes[G.sz]||G.sizes[0];
@@ -2451,6 +2458,17 @@ function poGlass(i,field,v){const l=PF.lines[i];if(!l||!l.glass)return;
   const q=document.getElementById('pogq'+i);if(q)q.textContent=l.qty||0;
   const t=document.getElementById('pogs'+i);if(t)t.innerHTML=poGlassNote(l);
   poTotals();}
+// rolls (EVA, PVB): rolls x width x length = the m² the PO is priced on (Becks 8 Dec)
+function poRollM2(R){return (Number(R.w)||0)/1000*(Number(R.len)||0);}
+function poRollCalc(l){const R=l.roll;if(!R)return;const n=Number(R.rolls)||0,per=poRollM2(R);
+  R.m2=n&&per?Math.round(n*per*100)/100:0;l.qty=R.m2||'';
+  l.desc=`${R.base}`+(R.m2?` - ${n} roll${n===1?'':'s'} x ${Number(R.w)}mm x ${Number(R.len)}m`:'');}
+function poRoll(i,field,v){const l=PF.lines[i];if(!l||!l.roll)return;l.roll[field]=v;poRollCalc(l);
+  const q=document.getElementById('pogq'+i);if(q)q.textContent=l.qty||0;poTotals();}
+function poRollNote(l){const R=l.roll,per=poRollM2(R);
+  if(!per)return Number(R.w)>0?'Enter the roll length in metres - it\'s saved for next time':'Enter the roll width and length';
+  const each=Math.round(per*100)/100;
+  return R.m2?`= <b>${R.m2} m&sup2;</b> (${each} m&sup2; a roll) &middot; ${poMoney(Math.round(per*(Number(l.price)||0)*100)/100,PF.cur)} a roll`:`${each} m&sup2; a roll &middot; enter how many rolls`;}
 function poGlassNote(l){const G=l.glass,z=G.sizes[G.sz];
   return G.sheets?`= <b>${G.sheets} sheets</b> of ${z.m2} m&sup2; &middot; ${l.qty} m&sup2; &middot; ${poMoney(Math.round(z.m2*(Number(l.price)||0)*100)/100,PF.cur)} a sheet`:(Number(G.perPack)>0?'Enter how many packs':'Enter the sheets in a pack for this supplier - it\'s saved for next time');}
 // a changed price is for this PO only, unless they tick to update SGP Products on approval (Becks 23 Nov: unticked by default)
@@ -2460,7 +2478,7 @@ function poFlagHtml(i){const l=PF.lines[i];
 function poFlag(i){const l=PF.lines[i],el=document.getElementById('pof'+i);if(!el)return;
   const changed=l.type==='stock'&&l.pid&&l.list!==null&&Math.abs((Number(l.price)||0)-l.list)>0.0005;
   el.innerHTML=poFlagHtml(i);}
-function poTotals(){let t=0;PF.lines.forEach((l,i)=>{const v=poLineTotal(l);if(l.glass){const n=document.getElementById('pogs'+i);if(n)n.innerHTML=poGlassNote(l);}t+=v;const e=document.getElementById('pol'+i);if(e)e.textContent=poMoney(v,PF.cur);});
+function poTotals(){let t=0;PF.lines.forEach((l,i)=>{const v=poLineTotal(l);if(l.glass||l.roll){const n=document.getElementById('pogs'+i);if(n)n.innerHTML=l.glass?poGlassNote(l):poRollNote(l);}t+=v;const e=document.getElementById('pol'+i);if(e)e.textContent=poMoney(v,PF.cur);});
   t+=Number(PF.carriage)||0;const e=document.getElementById('po-total');if(e)e.textContent=poMoney(t,PF.cur);return t;}
 
 async function poNextSeq(){
@@ -2477,6 +2495,7 @@ async function poSubmit(){
   if(!lines.length)errs.push('Add at least one item with a quantity');
   if(lines.some(l=>l.price===''||isNaN(Number(l.price))))errs.push('Every item needs a price');
   if(PF.lines.some(l=>l.glass&&!(Number(l.glass.sheets)>0)))errs.push('Glass lines need the number of packs and the sheets per pack');
+  if(PF.lines.some(l=>l.roll&&!(Number(l.roll.m2)>0)))errs.push('Roll lines need the number of rolls, and the roll width and length');
   if(PF.lines.length!==lines.length)errs.push('Some lines are missing an item or a quantity - fill them in or remove them');
   let self=false;try{self=await poSelfGlass(lines);}catch(e){if(e.message==='redirecting')return;}
   if(!self&&!PF.checker)errs.push('Pick a checker (add one to the Checkers list if none show)');
@@ -2516,6 +2535,10 @@ async function poSubmit(){
       return{method:'POST',url:`/sites/${SITE}/lists/${LISTS.polines}/items`,body:{fields:g}};});
     const fails=[];for(let k=0;k<reqs.length;k+=20)await runBatch(reqs.slice(k,k+20),fails);
     if(fails.length)throw new Error(`The PO was saved as ${PO_PREFIX}${seq} but ${fails.length} item line(s) didn't save (${fails[0].msg}). Cancel it and raise it again.`);
+    step='saving roll sizes';
+    for(const l of lines.filter(l=>l.roll)){const R=l.roll,f={},mm=Math.round((Number(R.len)||0)*1000);
+      if(mm>0&&mm!==R.rl0&&poCol('products','Roll Length mm')){poSet(f,'products','Roll Length mm',mm);
+        try{await gfetch(`/sites/${SITE}/lists/${LISTS.products}/items/${l.itemId}/fields`,{method:'PATCH',body:JSON.stringify(f)});R.rl0=mm;const p=POD.products.find(x=>x.itemId===l.itemId);if(p)p.rl=mm;}catch(e){if(e.message==='redirecting')throw e;}}}
     step='saving pack sizes';
     for(const l of lines.filter(l=>l.glass)){const z=l.glass.sizes[l.glass.sz],per=Number(l.glass.perPack)||0,col='Pack '+z.n;
       if(per>0&&per!==z.pack&&poCol('products',col)){const f={};poSet(f,'products',col,per);
@@ -2868,6 +2891,8 @@ function poLineToForm(l){
   const g=poGlassParts(l);
   if(g&&prod.sizes.length){const k=Math.max(0,prod.sizes.findIndex(z=>parseInt(z.label,10)===g.w));
     f.glass={base:prod.name,sizes:prod.sizes,sz:k,packs:g.packs,perPack:g.per};poGlassCalc(f);}
+  const r=String(l.desc||'').match(/ - (\d+(?:\.\d+)?) rolls? x (\d+(?:\.\d+)?)mm x (\d+(?:\.\d+)?)m$/);
+  if(!f.glass&&prod.perM2&&(r||prod.rw)){f.roll={base:prod.name,w:r?Number(r[2]):prod.rw,len:r?Number(r[3]):(prod.rl?prod.rl/1000:''),rolls:r?Number(r[1]):'',rl0:prod.rl};if(r)poRollCalc(f);}
   return f;
 }
 async function poAmendStart(id){
@@ -2921,6 +2946,7 @@ async function poSubmitAmend(){
   if(!lines.length)errs.push('A PO needs at least one item. To call it off completely, ask the approver to cancel it instead.');
   if(lines.some(l=>l.price===''||isNaN(Number(l.price))))errs.push('Every item needs a price');
   if(PF.lines.some(l=>l.glass&&!(Number(l.glass.sheets)>0)))errs.push('Glass lines need the number of packs and the sheets per pack');
+  if(PF.lines.some(l=>l.roll&&!(Number(l.roll.m2)>0)))errs.push('Roll lines need the number of rolls, and the roll width and length');
   if(PF.lines.length!==lines.length)errs.push('Some lines are missing an item or a quantity - fill them in or remove them');
   if(!String(PF.amendReason||'').trim())errs.push('Say why it\'s being changed (the box at the bottom)');
   const self=await poSelfGlass(lines);
