@@ -720,7 +720,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 8 Dec 2026 &middot; 15:30</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 8 Dec 2026 &middot; 16:00</div></div>
 </div>
 </div>
 
@@ -2176,7 +2176,7 @@ const PO_PREFIX='SGP ';
 // Becks 23 Nov: everything the app saves goes in one Teams folder, Files > Stock & Purchasing
 const SGP_FOLDER='General/Stock & Purchasing';
 const PO_FOLDER=SGP_FOLDER+'/Purchase orders';
-const PO_DEPTS=['Office','Glass','Consumable','Machinery','Maintenance','Services'];
+const PO_DEPTS=['Office','Glass','Processed Glass','Consumable','Machinery','Maintenance','Services'];
 // the Department dropdown follows the choices set up in SharePoint, so a PO can never pick one SharePoint rejects
 function poDepts(){const c=poCol('pos','Department'),ch=c&&c.choice&&c.choice.choices;return ch&&ch.length?ch:PO_DEPTS;}
 // 'Consumable' and 'Consumables' are the same department: use whichever spelling SharePoint has
@@ -2238,6 +2238,9 @@ async function poConnect(){
     const cols=await gall(`/sites/${SITE}/lists/${l.id}/columns`);(window.__poRaw=window.__poRaw||{})[k]=cols;
     COLS[k]={};POCOLS[k]={};
     poPickCols(cols).forEach((c,d)=>{COLS[k][d]=c.name;POCOLS[k][d]=c;});
+    // Becks 8 Dec: accept near spellings of the new columns ("Deliveries & Invoices", "Delivery and invoice", "Attachment")
+    if(k==='pos'){const al=(want,re)=>{if(POCOLS.pos[want])return;const d=Object.keys(POCOLS.pos).find(x=>re.test(x));if(d){POCOLS.pos[want]=POCOLS.pos[d];COLS.pos[want]=COLS.pos[d];}};
+      al('deliveries and invoices',/deliver.*invoice|invoice.*deliver/);al('po files',/^po (files?|attachments?|docs|documents)$/);}
     PO_NEED[k].forEach(d=>{if(!poCol(k,d))missing.push(`${name}: ${d}`);});
   }
   if(missing.length)throw new Error('These are missing or named differently in SharePoint:\n- '+missing.join('\n- '));
@@ -2252,7 +2255,8 @@ async function poLoadAll(){
     gall(`/sites/${SITE}/lists/${LISTS.products}/items?$expand=fields&$top=999`),
     gall(`/sites/${SITE}/lists/${LISTS.suppliers}/items?$expand=fields&$top=999`),
     gall(`/sites/${SITE}/lists/${LISTS.checkers}/items?$expand=fields&$top=999`)]);
-  POD.pos=pos.map(poMap).sort((a,b)=>(b.seq||0)-(a.seq||0)||Number(b.id)-Number(a.id));
+  const allPos=pos.map(poMap).sort((a,b)=>(b.seq||0)-(a.seq||0)||Number(b.id)-Number(a.id));
+  POD.drafts=allPos.filter(p=>p.status.toLowerCase()==='draft');POD.pos=allPos.filter(p=>p.status.toLowerCase()!=='draft');
   const g=(it,d)=>poGet(it,'products',d);
   POD.rawSup=prods.map(it=>({supplier:String(g(it,'Supplier Name')||'').trim(),name:String(g(it,'Item Description')||'').trim(),
       active:!/^no$/i.test(String(g(it,'Active')||'Yes')),orderable:!/^no$/i.test(String(g(it,'Orderable On PO')||'Yes'))})).filter(x=>x.supplier);
@@ -2278,7 +2282,7 @@ function poMap(it){
   const st=String(g('Status')||'').trim()||String((it.fields||{})[COLS.pos['approval status']]||'').trim()||'Awaiting approval';
   const goods=(it.fields||{})[COLS.pos['goods received']],invoice=(it.fields||{})[COLS.pos['invoice received']];
   const after=/^(goods received|invoiced)$/i.test(st),base=after?'Approved':st;
-  const rec=poParseRec(poCol('pos','Deliveries and Invoices')?g('Deliveries and Invoices'):''),att=poParseAtt(poCol('pos','Attachments')?g('Attachments'):'');
+  const rec=poParseRec(poCol('pos','Deliveries and Invoices')?g('Deliveries and Invoices'):''),att=poParseAtt(poCol('pos','PO Files')?g('PO Files'):'');
   const label=base.toLowerCase()==='approved'?(poTruthy(invoice)?'Invoiced':rec.st.i==='part'?'Part invoiced':poTruthy(goods)?'Goods received':rec.st.d==='part'?'Part delivered':/^online order/i.test(String(g('Approved By')||''))?'Ordered online':'Approved'):st;
   return{id:it.id,number:String(g('PO Number')||'').trim(),seq:Number(g('PO Seq'))||0,status:base,label,dept:String(g('Department')||''),
     supplier:String(g('Supplier Name')||''),email:String(g('Supplier Email')||''),contact:String(g('Supplier Contact')||''),yourRef:String(g('Your Ref')||''),
@@ -2288,7 +2292,7 @@ function poMap(it){
     submittedOn:g('Submitted On')||null,decidedOn:g('Decided On')||null,rejected:String(g('Rejected Reason')||''),pdf:String(g('PDF Link')||''),
     goods:(it.fields||{})[COLS.pos['goods received']],invoice:(it.fields||{})[COLS.pos['invoice received']],
     history:poCol('pos','Amendment History')?String(g('Amendment History')||''):'',pending:poCol('pos','Pending Amendment')?poParsePending(g('Pending Amendment')):null,
-    rec,att,online:/^online order/i.test(String(g('Approved By')||''))};
+    rec,att,online:/^online order/i.test(String(g('Approved By')||'')),draft:poParseDraft(poCol('pos','Pending Amendment')?g('Pending Amendment'):'')};
 }
 function poParsePending(v){if(!v)return null;try{const o=JSON.parse(String(v).replace(/<[^>]*>/g,''));return o&&o.n?o:null;}catch(e){return null;}}
 async function poLines(poId){
@@ -2328,7 +2332,9 @@ function poHome(tab){
   const me=poMe();
   const waiting=POD.pos.filter(p=>p.status.toLowerCase()==='awaiting approval'&&p.checkerEmail===me.email);
   const mine=POD.pos.filter(p=>p.raisedByEmail===me.email);
-  const list=tab==='waiting'?waiting:tab==='mine'?mine:POD.pos;
+  const drafts=(POD.drafts||[]).filter(p=>p.raisedByEmail===me.email);
+  if(tab==='drafts'&&!drafts.length)tab='mine';
+  const list=tab==='waiting'?waiting:tab==='mine'?mine:tab==='drafts'?[]:POD.pos;
   const t=(k,l,n)=>`<button type="button" class="po-tab${tab===k?' on':''}" onclick="poHome('${k}')">${l}${n!==undefined?` <b>${n}</b>`:''}</button>`;
   // Becks 24 Nov: the three tools as big tiles at the top, purchase orders underneath
   const tile=(ic,ti,de,fn)=>`<button type="button" class="po-tile" onclick="${fn}"><span class="po-tile-ic">${ic}</span><span><b>${ti}</b><span class="po-sub">${de}</span></span></button>`;
@@ -2338,9 +2344,12 @@ function poHome(tab){
     .po-sect{font-size:18px;font-weight:700;margin:0 0 10px}</style>
     <div class="po-tiles">${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span>','Overview','Deliveries due, low stock, spend and price changes','startDash()')}${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M8 13.5h2M14 13.5h2M8 17h2"/></svg></span>','Deliveries calendar','What\'s due in, and when','poCal()')}${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3h16v18H4z"/><path d="M8 7l3-3M8 12l7-7M8 17l8-8"/></svg></span>','Glass prices','Compare suppliers, update price lists','gpStart()')}${tile('<span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.3"/></svg></span>','Consumable prices','Every consumable and its current price','cpStart()')}</div>
     <div class="po-sect">Purchase orders</div>
-    <div class="po-top"><div class="po-tabs">${t('waiting','Waiting for me',waiting.length)}${t('mine','Raised by me')}${t('all','All POs')}</div>
+    <div class="po-top"><div class="po-tabs">${t('waiting','Waiting for me',waiting.length)}${t('mine','Raised by me')}${t('all','All POs')}${drafts.length?t('drafts','My drafts',drafts.length):''}</div>
     <div style="display:flex;gap:8px"><button type="button" class="po-btn" onclick="poTestMail()">Test email</button><button type="button" class="po-btn" onclick="poNew(true)" title="Already ordered on the supplier's website? Record it here - no approval needed">+ Online order</button><button type="button" class="po-btn pri" onclick="poNew()">+ New PO</button></div></div>`;
-  if(!list.length)h+=`<div class="po-empty">${tab==='waiting'?'Nothing waiting for your approval.':'No purchase orders here yet.'}</div>`;
+  if(tab==='drafts')h+=`<div class="po-list">`+drafts.map(p=>`<div class="po-row" style="display:flex;align-items:center;gap:10px"><button type="button" class="po-row" style="flex:1;border:0;padding:0;background:none" onclick="poDraftOpen('${p.id}')">
+      <div class="po-row-a"><b>Draft${p.draft&&p.draft.online?' online order':''}</b> &middot; ${esc(p.supplier||'(no supplier yet)')}<div class="po-sub">Saved ${poDate(p.submittedOn,true)}${p.dept?' &middot; '+esc(p.dept):''} &middot; ${(p.draft&&p.draft.lines||[]).length} item${(p.draft&&p.draft.lines||[]).length===1?'':'s'}</div></div>
+      <div class="po-row-b"><b>${poMoney(p.total,p.cur)}</b><span class="po-pill wait">Draft</span></div></button><button type="button" class="po-btn" onclick="poDraftDel('${p.id}')">Delete</button></div>`).join('')+`</div>`;
+  else if(!list.length)h+=`<div class="po-empty">${tab==='waiting'?'Nothing waiting for your approval.':'No purchase orders here yet.'}</div>`;
   else h+=`<div class="po-list">`+list.map(p=>`<button type="button" class="po-row" onclick="poView('${p.id}')">
       <div class="po-row-a"><b>${esc(p.number||'(no number)')}</b> &middot; ${esc(p.supplier)}<div class="po-sub">${esc(p.raisedBy)}${p.submittedOn?' &middot; '+poDate(p.submittedOn):''}${p.dept?' &middot; '+esc(p.dept):''}</div></div>
       <div class="po-row-b"><b>${poMoney(p.total,p.cur)}</b>${poPill(p.label||p.status)}</div></button>`).join('')+`</div>`;
@@ -2400,7 +2409,7 @@ function poRenderNew(){
       <div class="po-l-tot"><label>Total</label><b id="pol${i}">${poMoney(poLineTotal(l),PF.cur)}</b></div>
       <button type="button" class="po-x" onclick="PF.lines.splice(${i},1);poRenderNew()" aria-label="Remove line ${i+1}">&times;</button></div>`;}).join('');
   const AM=PF.amend;
-  const h=`<div class="po-top"><h2>${AM?'Amend '+esc(AM.number):PF.online?'Record an online order':'New purchase order'}</h2><button type="button" class="po-btn" onclick="${AM?`poView('${AM.id}')`:"poHome('mine')"}">Cancel</button></div>
+  const h=`<div class="po-top"><h2>${AM?'Amend '+esc(AM.number):PF.online?'Record an online order':'New purchase order'}</h2><button type="button" class="po-btn" onclick="${AM?`poView('${AM.id}')`:PF.draftId?"poHome('drafts')":"poHome('mine')"}">Cancel</button></div>
   ${PF.online?`<div class="po-card po-hint" style="border-left:4px solid #2E9E5B">For something you've <b>already ordered on the supplier's website</b>. It's saved as ordered straight away: no approval, and no PO is sent to the supplier. Add the items so deliveries can be checked off, and attach their order confirmation if you have it.</div>`:''}
   ${AM?`<div class="po-card po-hint" style="border-left:4px solid #E2BB17">Change what you need below. ${AM.self?'As a glass-only order it doesn\'t need approving: the new PDF is made as soon as you save.':`It goes back to the approver, and the PO stays as it is until they approve the changes. Then a new PDF (${esc(AM.number)} rev ${AM.rev}) is made.`}</div>`:''}
   <div class="po-card">
@@ -2430,10 +2439,10 @@ function poRenderNew(){
     </div>
   </div>
   <div class="po-card"><label>${PF.online?'Notes (just for us)':'Notes for the supplier (printed on the PO)'}</label><textarea class="po-in" rows="3" oninput="PF.notes=this.value">${esc(PF.notes)}</textarea></div>
-  ${PF.online?`<div class="po-card"><label>Order confirmation or other files (optional)</label><input type="file" multiple class="po-in" onchange="PF.files=[...this.files];document.getElementById('po-fl').textContent=PF.files.map(f=>f.name).join(', ')"><div class="po-hint" id="po-fl">${esc((PF.files||[]).map(f=>f.name).join(', '))}</div><div class="po-hint">Saved to SharePoint with the order. You can add more later from the order.</div></div>`:''}
+  ${AM?'':`<div class="po-card"><label>${PF.online?'Order confirmation or other files (optional)':'Quotes or other files (optional)'}</label>${poDrop('poFormFiles','')}<div id="po-fl">${poFormFileList()}</div><div class="po-hint">Saved to SharePoint with the order${PF.online?'':' (not sent to the supplier)'}. You can add more later from the order. Files aren\'t kept in drafts - add them when you send it.</div></div>`}
   <div class="po-card"${PF.online?' style="display:none"':''}><label>Notes to approver (not printed - only the approver sees these)</label><textarea class="po-in" rows="2" placeholder="e.g. Price has gone up since last order, or urgent for Friday's job" oninput="PF.apNote=this.value">${esc(PF.apNote||'')}</textarea></div>
   ${AM?`<div class="po-card"><label>Reason for the change (goes in the PO's history and to the approver)</label><textarea class="po-in" rows="2" placeholder="e.g. Supplier short on 10mm, swapped to 2 packs of 8mm" oninput="PF.amendReason=this.value">${esc(PF.amendReason||'')}</textarea></div>`:''}
-  <div class="po-actions"><button type="button" class="po-btn pri big" onclick="${AM?'poSubmitAmend()':'poSubmit()'}">${AM?(AM.self?'Save changes and make the new PDF':'Send changes for approval'):PF.online?'Save online order':poSelfOK()&&poAllGlass(PF.lines)?'Save and email me the PDF':'Send for approval'}</button></div>`;
+  <div class="po-actions">${AM?'':`<button type="button" class="po-btn big" onclick="poDraftSave()">Save as draft</button>`}<button type="button" class="po-btn pri big" onclick="${AM?'poSubmitAmend()':'poSubmit()'}">${AM?(AM.self?'Save changes and make the new PDF':'Send changes for approval'):PF.online?'Save online order':poSelfOK()&&poAllGlass(PF.lines)?'Save and email me the PDF':'Send for approval'}</button></div>`;
   const editing=!!document.getElementById('po-form'),sy=window.scrollY;
   poShow('<div id="po-form"></div>'+h);poTotals();if(editing)window.scrollTo(0,sy);
 }
@@ -2503,7 +2512,7 @@ async function poSubmit(){
   if(PF.lines.length!==lines.length)errs.push('Some lines are missing an item or a quantity - fill them in or remove them');
   const online=!!PF.online;
   if(online&&!String(PF.yourRef||'').trim())errs.push('Put in their order number');
-  if(online&&(PF.files||[]).length&&!poCol('pos','Attachments'))errs.push('To attach files, the Purchase Orders list in SharePoint needs an "Attachments" column (Multiple lines of text, plain text). Add it and press Ctrl+F5, or save without the files.');
+  if((PF.files||[]).length&&!poCol('pos','PO Files'))errs.push('To attach files, the Purchase Orders list in SharePoint needs a "PO Files" column (Multiple lines of text, plain text). Add it and press Ctrl+F5, or save without the files.');
   let self=false;if(!online)try{self=await poSelfGlass(lines);}catch(e){if(e.message==='redirecting')return;}
   if(!self&&!online&&!PF.checker)errs.push('Pick a checker (add one to the Checkers list if none show)');
   if(errs.length){alert(errs.join('\n'));return;}
@@ -2551,9 +2560,11 @@ async function poSubmit(){
     for(const l of lines.filter(l=>l.glass)){const z=l.glass.sizes[l.glass.sz],per=Number(l.glass.perPack)||0,col='Pack '+z.n;
       if(per>0&&per!==z.pack&&poCol('products',col)){const f={};poSet(f,'products',col,per);
         try{await gfetch(`/sites/${SITE}/lists/${LISTS.products}/items/${l.itemId}/fields`,{method:'PATCH',body:JSON.stringify(f)});z.pack=per;}catch(e){if(e.message==='redirecting')throw e;}}}
-    if(online){let attMsg='';
-      if((PF.files||[]).length){step='saving the attachments';busy('Saving the attachments...');
-        try{await poUploadAtt(created.id,PO_PREFIX+seq,PF.files,[]);}catch(e){if(e.message==='redirecting')throw e;attMsg=`\n\nThe files couldn't be saved (${e.message}). Open the order and use "Add attachment" to try again.`;}}
+    let attMsg='';
+    if((PF.files||[]).length){step='saving the attachments';busy('Saving the attachments...');
+      try{await poUploadAtt(created.id,PO_PREFIX+seq,PF.files,[]);}catch(e){if(e.message==='redirecting')throw e;attMsg=`\n\nThe files couldn't be saved (${e.message}). Open the order and use "Add attachment" to try again.`;}}
+    if(PF.draftId){step='tidying up the draft';try{await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items/${PF.draftId}`,{method:'DELETE'});}catch(e){if(e.message==='redirecting')throw e;}}
+    if(online){
       busy();await poLoadAll();PF=null;
       alert(`${PO_PREFIX}${seq} is saved as an online order.`+attMsg);
       return poView(created.id);}
@@ -2692,12 +2703,12 @@ async function poView(id){
     }
     if(st==='approved'){
       act=`<div class="po-actions">${RC?`${!RT.allD?`<button type="button" class="po-btn" onclick="poRecForm('${p.id}','d')">Record a delivery</button>`:''}${!RT.allI?`<button type="button" class="po-btn" onclick="poRecForm('${p.id}','i')">Record an invoice</button>`:''}`
-        :`${!poTruthy(p.goods)?`<button type="button" class="po-btn" onclick="poMark('${p.id}','Goods received')">Mark goods received</button>`:''}
+        :`<div class="po-hint" style="width:100%">To record part deliveries and invoices, add a <b>Deliveries and Invoices</b> column (Multiple lines of text, plain text) to the Purchase Orders list in SharePoint, then press Ctrl+F5.</div>${!poTruthy(p.goods)?`<button type="button" class="po-btn" onclick="poMark('${p.id}','Goods received')">Mark goods received</button>`:''}
         ${!poTruthy(p.invoice)?`<button type="button" class="po-btn" onclick="poMark('${p.id}','Invoice received')">Mark invoice received</button>`:''}`}
         ${p.pdf?`<a class="po-btn pri" href="${esc(p.pdf)}" target="_blank" rel="noopener">Open PDF${poRevCount(p)?' (rev '+poRevCount(p)+')':''}</a>`:''}
         ${p.online?'':`<button type="button" class="po-btn" onclick="poAmendStart('${p.id}')">Amend this PO</button>`}</div>`+(showR?poRecCard(p,RT):'');
     }
-    if(poCol('pos','Attachments'))act+=poAttCard(p);
+    if(poCol('pos','PO Files'))act+=poAttCard(p);
     const h=`<div class="po-top"><button type="button" class="po-btn" onclick="poHome('${isChecker&&st==='awaiting approval'?'waiting':'mine'}')">&#8592; All POs</button></div>
     <div class="po-cols"><div>
       <div class="po-card"><div class="po-head"><div><h2>${esc(p.number)} &middot; ${esc(p.supplier)}</h2>${poPill(p.label||p.status)}
@@ -3116,8 +3127,8 @@ async function poRecWrite(p,rec,lines){
 
 // ── attachments: order confirmations, delivery notes, invoices - saved in SharePoint next to the PO PDFs ──
 function poAttCard(p){const a=p.att||[];
-  return `<div class="po-card"><h3>Attachments</h3>${a.length?a.map(x=>`<div class="po-tr po-ok"><i></i><div><b><a href="${esc(x.url||'#')}" target="_blank" rel="noopener">${esc(x.name)}</a></b><div class="po-sub">${esc(x.by||'')}${x.when?' &middot; '+poDate(x.when):''}</div></div></div>`).join(''):'<div class="po-sub">Nothing attached yet.</div>'}
-    <div class="po-actions" style="margin-top:8px"><label class="po-btn" style="cursor:pointer">Add attachment<input type="file" multiple style="display:none" onchange="poAttAdd('${p.id}',this.files)"></label></div></div>`;}
+  return `<div class="po-card"><h3>Attachments</h3>${a.length?a.map((x,i)=>`<div class="po-tr po-ok"><i></i><div style="flex:1"><b><a href="${esc(x.url||'#')}" target="_blank" rel="noopener">${esc(x.name)}</a></b><div class="po-sub">${esc(x.by||'')}${x.when?' &middot; '+poDate(x.when):''} &middot; <a href="#" onclick="poAttDel('${p.id}',${i});return false">Delete</a></div></div></div>`).join(''):'<div class="po-sub" style="margin-bottom:8px">Nothing attached yet.</div>'}
+    ${poDrop('poAttAdd',p.id)}</div>`;}
 function poFileBuf(f){return f.arrayBuffer?f.arrayBuffer():new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=()=>no(r.error);r.readAsArrayBuffer(f);});}
 async function poUploadAtt(id,number,files,existing){
   const out=(existing||[]).slice(),me=poMe();
@@ -3126,8 +3137,8 @@ async function poUploadAtt(id,number,files,existing){
     const fname=`${number} - ${String(fl.name).replace(/[\\/:*?"<>|#%]/g,'_')}`;
     const path=(PO_FOLDER+'/Attachments').split('/').concat(fname).map(encodeURIComponent).join('/');
     const up=await gfetch(`/sites/${SITE}/drive/root:/${path}:/content?@microsoft.graph.conflictBehavior=rename`,{method:'PUT',body:await poFileBuf(fl),headers:{'Content-Type':fl.type||'application/octet-stream'}});
-    out.push({name:fl.name,url:up.webUrl||'',by:me.name,when:new Date().toISOString()});}
-  const f={};poSet(f,'pos','Attachments',JSON.stringify(out));
+    out.push({name:fl.name,url:up.webUrl||'',id:up.id||'',by:me.name,when:new Date().toISOString()});}
+  const f={};poSet(f,'pos','PO Files',JSON.stringify(out));
   await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items/${id}/fields`,{method:'PATCH',body:JSON.stringify(f)});
 }
 async function poAttAdd(id,files){files=[...(files||[])];if(!files.length)return;
@@ -3140,6 +3151,56 @@ function poSelfOK(){return !!(PF&&!PF.online&&!PF.amend&&PF.selfList&&PF.selfLis
 function poSelfNote(){if(!poSelfOK())return '';
   return poAllGlass(PF.lines)?`<div class="po-note" style="background:#E5F4E4;margin:0 0 6px;font-size:13px">Glass-only order: <b>no approval needed</b>. The PDF comes straight to you.</div>`
     :`<div class="po-note" style="background:#FBF3D2;margin:0 0 6px;font-size:13px">Only orders where every line is glass (picked as a stock item, in packs) skip approval. ${PF.lines.length?'This one has other items, so it goes to the checker.':''}</div>`;}
+
+
+// ── drag and drop files (Becks 8 Dec: drop straight from Outlook or the desktop) ──
+function poDrop(fn,arg){
+  return `<label class="po-drop" ondragover="event.preventDefault();this.classList.add('on')" ondragleave="this.classList.remove('on')" ondrop="event.preventDefault();this.classList.remove('on');${fn}('${arg}',event.dataTransfer.files)">
+    <input type="file" multiple style="display:none" onchange="${fn}('${arg}',this.files);this.value=''"><b>Drag files here</b> or click to choose<span class="po-sub" style="display:block">PDFs, photos, emails saved as files - up to 50MB each</span></label>
+    <style>.po-drop{display:block;border:2px dashed #b8c3d6;border-radius:10px;padding:16px;text-align:center;cursor:pointer;color:#3d4b63;background:#f8fafc;margin:6px 0}.po-drop.on{border-color:var(--teal,#041CFF);background:#eef3ff}</style>`;}
+function poFormFiles(_,files){PF.files=(PF.files||[]).concat([...(files||[])]);const e=document.getElementById('po-fl');if(e)e.innerHTML=poFormFileList();}
+function poFormFileList(){return (PF&&PF.files||[]).map((f,i)=>`<div class="po-sub">&#128206; ${esc(f.name)} <a href="#" onclick="PF.files.splice(${i},1);document.getElementById('po-fl').innerHTML=poFormFileList();return false">remove</a></div>`).join('');}
+async function poAttDel(id,i){
+  try{const p=await poFresh(id);const a=(p.att||[]).slice(),x=a[i];if(!x)return;
+    if(!confirm(`Delete ${x.name} from this PO?\n\nIt goes to the SharePoint recycle bin, so it can be got back for 93 days if needed.`))return;
+    busy('Deleting...');
+    try{if(x.id)await gfetch(`/sites/${SITE}/drive/items/${x.id}`,{method:'DELETE'});
+      else if(x.url){const m=decodeURIComponent(x.url).match(/Purchase orders\/Attachments\/(.+)$/);if(m){const path=(PO_FOLDER+'/Attachments').split('/').concat(m[1]).map(encodeURIComponent).join('/');await gfetch(`/sites/${SITE}/drive/root:/${path}`,{method:'DELETE'});}}}
+    catch(e){if(e.message==='redirecting')throw e;}  // already gone from SharePoint: still take it off the PO
+    a.splice(i,1);const f={};poSet(f,'pos','PO Files',JSON.stringify(a));
+    await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items/${id}/fields`,{method:'PATCH',body:JSON.stringify(f)});
+    busy();await poLoadAll();poView(id);}
+  catch(e){busy();if(e.message!=='redirecting')alert('Could not delete it:\n\n'+e.message);}
+}
+
+// ── drafts: save a half-done PO and finish it later. Kept in Purchase Orders with Status "Draft" (no PO number used) ──
+function poParseDraft(v){try{const o=v?JSON.parse(String(v).replace(/<[^>]*>/g,'')):null;return o&&o.draft?o.draft:null;}catch(e){return null;}}
+async function poDraftSave(){
+  const me=poMe();
+  if(!String(PF.supplier||'').trim()&&!PF.lines.length){alert('There\'s nothing to save yet - pick a supplier or add an item first.');return;}
+  const sc=poCol('pos','Status');
+  if(sc&&poType(sc)==='choice'&&!sc.choice.allowTextEntry&&!(sc.choice.choices||[]).some(x=>/^draft$/i.test(x))){alert('To save drafts, add "Draft" to the choices of the Status column in the Purchase Orders list in SharePoint, then press Ctrl+F5.');return;}
+  if(!poCol('pos','Pending Amendment')){alert('To save drafts, the Purchase Orders list needs the "Pending Amendment" column (Multiple lines of text).');return;}
+  const keep=JSON.parse(JSON.stringify(Object.assign({},PF,{files:[],selfList:null,draftId:null})));
+  const total=Math.round(poTotals()*100)/100,f={},S=(d,v)=>poSet(f,'pos',d,v);
+  S('PO Number','Draft');S('Status','Draft');S('Supplier Name',String(PF.supplier||'').trim());if(PF.dept)S('Department',PF.dept);
+  S('Raised By',me.name);S('Raised By Email',me.email);S('Order Total',total);S('Currency',PF.cur||'GBP');S('Submitted On',new Date().toISOString());
+  S('Pending Amendment',JSON.stringify({draft:keep}));
+  try{busy('Saving the draft...');
+    if(PF.draftId)await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items/${PF.draftId}/fields`,{method:'PATCH',body:JSON.stringify(f)});
+    else await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items`,{method:'POST',body:JSON.stringify({fields:f})});
+    const lost=(PF.files||[]).length;busy();PF=null;await poLoadAll();
+    alert('Saved as a draft. It\'s under "My drafts" in Purchasing.'+(lost?`\n\nThe ${lost} file${lost>1?'s aren\'t':' isn\'t'} kept with drafts - add ${lost>1?'them':'it'} again when you send it.`:''));
+    poHome('drafts');}
+  catch(e){busy();if(e.message!=='redirecting')alert('Could not save the draft:\n\n'+e.message);}
+}
+function poDraftOpen(id){const d=(POD.drafts||[]).find(x=>String(x.id)===String(id));if(!d||!d.draft){alert('That draft could not be opened.');return;}
+  const me=poMe();PF=Object.assign(JSON.parse(JSON.stringify(d.draft)),{draftId:id,files:[],selfList:null,amend:null});
+  if(!PF.online)poSelfList().then(l=>{if(PF&&!PF.online&&l.includes(me.email)){PF.selfList=l;if(document.getElementById('po-form'))poRenderNew();}}).catch(()=>{});
+  poRenderNew();}
+async function poDraftDel(id){if(!confirm('Delete this draft? This can\'t be undone.'))return;
+  try{busy('Deleting...');await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items/${id}`,{method:'DELETE'});busy();await poLoadAll();poHome('drafts');}
+  catch(e){busy();if(e.message!=='redirecting')alert('Could not delete the draft:\n\n'+e.message);}}
 
 
 // ═══════════════════════════════════════════════════════════════
