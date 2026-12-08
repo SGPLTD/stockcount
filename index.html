@@ -720,7 +720,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 8 Dec 2026 &middot; 16:00</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 8 Dec 2026 &middot; 16:30</div></div>
 </div>
 </div>
 
@@ -2684,11 +2684,13 @@ async function poView(id){
       ['Approval','Not needed - ordered on the supplier\'s website',true]]:[
       ['Raised',`${p.raisedBy} &middot; ${poDate(p.submittedOn,true)}`,true],
       ['Sent for approval',`To ${esc(p.checkerName)}`,true],
-      [st==='rejected'?'Rejected':st==='cancelled'?'Cancelled':'Approved',p.decidedOn?`${esc(p.approvedBy)} &middot; ${poDate(p.decidedOn,true)}${p.rejected?`<br>"${esc(p.rejected)}"`:''}`:'Waiting',!!p.decidedOn],
+      [st==='rejected'?'Rejected':st==='cancelled'&&!poLateCancel(p)?'Cancelled':'Approved',p.decidedOn&&poLateCancel(p)?`${esc(p.approvedBy)} &middot; ${poDate(p.decidedOn,true)}`:p.decidedOn?`${esc(p.approvedBy)} &middot; ${poDate(p.decidedOn,true)}${p.rejected?`<br>"${esc(p.rejected)}"`:''}`:'Waiting',!!p.decidedOn],
       ...(p.online&&!p.pdf?[]:[['PDF saved',p.pdf?`<a href="${esc(p.pdf)}" target="_blank" rel="noopener">Open the PO PDF</a>`:'Made when approved',!!p.pdf]]),
       ['Goods received',!poTruthy(p.goods)&&p.rec.st.d==='part'?`Part delivered &middot; ${poMoney(RT.dueVal,p.cur)} still to come`:poTruthy(p.goods)?(isNaN(Date.parse(p.goods))||typeof p.goods==='boolean'?'Yes':poDate(p.goods)):'Not yet',poTruthy(p.goods)],
       ['Invoice received',!poTruthy(p.invoice)&&p.rec.st.i==='part'?`Part invoiced &middot; ${poMoney(RT.invVal,p.cur)} left to invoice`:poTruthy(p.invoice)?(isNaN(Date.parse(p.invoice))||typeof p.invoice==='boolean'?'Yes':poDate(p.invoice)):'Not yet',poTruthy(p.invoice)]];
+    if(poLateCancel(p))trail.push(['Cancelled',esc(p.rejected.replace(/^Cancelled by /,'')),true]);
     let act='';
+    if(st==='cancelled')act=`<div class="po-actions"><button type="button" class="po-btn pri" onclick="poCopyNew('${p.id}')">Copy to a new PO</button></div>`;
     if(st==='awaiting approval'){
       if(am)act=`<div class="po-card" style="border-left:4px solid #E2BB17"><h3>Changes waiting for approval (amendment ${am.n})</h3><div class="po-sub">Asked for by ${esc(am.byName)} &middot; ${poDate(am.when,true)}</div>
         <ul style="margin:10px 0 8px 18px">${am.changes.map(c=>`<li>${esc(c)}</li>`).join('')}</ul><div class="po-note" style="background:#FBF3D2"><b>Reason:</b> ${esc(am.reason)}</div>
@@ -2706,7 +2708,12 @@ async function poView(id){
         :`<div class="po-hint" style="width:100%">To record part deliveries and invoices, add a <b>Deliveries and Invoices</b> column (Multiple lines of text, plain text) to the Purchase Orders list in SharePoint, then press Ctrl+F5.</div>${!poTruthy(p.goods)?`<button type="button" class="po-btn" onclick="poMark('${p.id}','Goods received')">Mark goods received</button>`:''}
         ${!poTruthy(p.invoice)?`<button type="button" class="po-btn" onclick="poMark('${p.id}','Invoice received')">Mark invoice received</button>`:''}`}
         ${p.pdf?`<a class="po-btn pri" href="${esc(p.pdf)}" target="_blank" rel="noopener">Open PDF${poRevCount(p)?' (rev '+poRevCount(p)+')':''}</a>`:''}
-        ${p.online?'':`<button type="button" class="po-btn" onclick="poAmendStart('${p.id}')">Amend this PO</button>`}</div>`+(showR?poRecCard(p,RT):'');
+        ${p.online?'':`<button type="button" class="po-btn" onclick="poAmendStart('${p.id}')">Amend this PO</button>`}
+        <button type="button" class="po-btn bad" onclick="document.getElementById('po-cx').style.display='block';this.style.display='none'">Cancel order</button></div>
+        <div class="po-card" id="po-cx" style="display:none;border-left:4px solid #C0392B"><h3>Cancel this order</h3>
+        <div class="po-sub" style="margin-bottom:8px">For when the supplier can't supply it, or it's no longer needed. It stays on record as Cancelled.${RT.anyD||RT.anyI?' <b>Some of it has already been delivered or invoiced</b> - that stays recorded.':''} <b>The app doesn't tell the supplier</b> - let them know yourself.</div>
+        <label for="po-cxr">Reason (needed)</label><input id="po-cxr" class="po-in" type="text" placeholder="e.g. Out of stock until March - ordering from another supplier">
+        <div class="po-actions"><button type="button" class="po-btn bad" onclick="poCancelOrder('${p.id}')">Cancel the order</button></div></div>`+(showR?poRecCard(p,RT):'');
     }
     if(poCol('pos','PO Files'))act+=poAttCard(p);
     const h=`<div class="po-top"><button type="button" class="po-btn" onclick="poHome('${isChecker&&st==='awaiting approval'?'waiting':'mine'}')">&#8592; All POs</button></div>
@@ -3201,6 +3208,33 @@ function poDraftOpen(id){const d=(POD.drafts||[]).find(x=>String(x.id)===String(
 async function poDraftDel(id){if(!confirm('Delete this draft? This can\'t be undone.'))return;
   try{busy('Deleting...');await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items/${id}`,{method:'DELETE'});busy();await poLoadAll();poHome('drafts');}
   catch(e){busy();if(e.message!=='redirecting')alert('Could not delete the draft:\n\n'+e.message);}}
+
+
+// ── cancel an approved order (Becks 8 Dec: supplier hasn't got the stock, order elsewhere) ──
+function poLateCancel(p){return p.status.toLowerCase()==='cancelled'&&/^Cancelled by /.test(p.rejected||'');}
+async function poCancelOrder(id){
+  const reason=String((document.getElementById('po-cxr')||{}).value||'').trim();
+  if(!reason){alert('Put in why it\'s being cancelled.');return;}
+  try{const p=await poFresh(id);if(!p||p.status.toLowerCase()!=='approved'){alert('This PO has changed since you opened it.');return poView(id);}
+    if(!confirm(`Cancel ${p.number} (${p.supplier})?\n\nReason: ${reason}\n\nRemember to tell the supplier - the app doesn't.`))return;
+    busy('Cancelling...');const me=poMe(),now=new Date().toISOString(),f={};
+    poSet(f,'pos','Status','Cancelled');poSet(f,'pos','Rejected Reason',`Cancelled by ${me.name} · ${poDate(now,true)} · ${reason}`);
+    if(poCol('pos','Amendment History'))poSet(f,'pos','Amendment History',poHistAdd(p.history,`Cancelled · ${poDate(now,true)} · ${me.name}\nReason: ${reason}`));
+    await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items/${id}/fields`,{method:'PATCH',body:JSON.stringify(f)});
+    // let the raiser and approver know, if that's someone else
+    const to=[...new Set([p.raisedByEmail,p.online?'':p.checkerEmail].filter(e=>e&&e!==me.email))];
+    if(to.length)try{await poMail(to.join(','),`Cancelled: PO ${p.number} - ${p.supplier}`,`<p>${esc(me.name)} has cancelled <b>${esc(p.number)}</b> (${esc(p.supplier)}, ${poMoney(p.total,p.cur)} + VAT).</p><p><b>Reason:</b> ${esc(reason)}</p><p>It stays on record as Cancelled.</p>`);}catch(e){if(e.message==='redirecting')throw e;}
+    busy();await poLoadAll();poView(id);}
+  catch(e){busy();if(e.message!=='redirecting')alert('Could not cancel it:\n\n'+e.message);}
+}
+// start a new PO with the same items, for another supplier (items come over as one-off lines)
+async function poCopyNew(id){
+  try{busy('Loading...');const p=POD.pos.find(x=>String(x.id)===String(id));const lines=await poLinesLive(id);busy();
+    poNew();Object.assign(PF,{dept:p.dept,required:'',notes:'',lines:lines.map(l=>({type:'oneoff',pid:'',desc:l.desc,code:'',scode:'',qty:l.qty,price:l.price,list:null,unit:l.unit,cat:l.cat,add:false}))});
+    PF.apNote=`Replaces ${p.number} (${p.supplier}), which was cancelled.`;
+    poRenderNew();alert(`The items from ${p.number} are copied into a new PO as one-off lines. Pick the new supplier, check the prices, and send it as normal.\n\nIf the new supplier has these as stock items, you can swap the lines over with + Add stock item instead.`);}
+  catch(e){busy();if(e.message!=='redirecting')alert('Could not copy it:\n\n'+e.message);}
+}
 
 
 // ═══════════════════════════════════════════════════════════════
