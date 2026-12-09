@@ -720,7 +720,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 8 Dec 2026 &middot; 16:30</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 9 Dec 2026 &middot; 13:20</div></div>
 </div>
 </div>
 
@@ -980,12 +980,12 @@ function renderGlass(f=''){
   const cats={};
   GD.forEach((p,i)=>{
     if(lc&&!p.product.toLowerCase().includes(lc))return;
-    const cat=p.category||'Other';
+    const cat=p.grp||p.category||'Other';
     if(!cats[cat])cats[cat]=[];
     cats[cat].push({p,i});
   });
   let h='';
-  Object.keys(cats).sort().forEach(cat=>{
+  Object.keys(cats).sort(glassGrpCmp).forEach(cat=>{
     h+=`<div class="cat-hdr">${cat}</div><div class="product-list">`;
     cats[cat].forEach(({p,i})=>{
       const hd=hasG(i);
@@ -1212,8 +1212,8 @@ function generateMonthlyPDF(){
     if(gc.length){
       const body=[];
       const cats={};
-      GD.forEach((p,i)=>{if(!hasG(i))return;if(!cats[p.category])cats[p.category]=[];cats[p.category].push({p,i});});
-      Object.keys(cats).sort().forEach(cat=>{
+      GD.forEach((p,i)=>{if(!hasG(i))return;const k=p.grp||p.category;if(!cats[k])cats[k]=[];cats[k].push({p,i});});
+      Object.keys(cats).sort(glassGrpCmp).forEach(cat=>{
         body.push([{content:'--- '+cat.toUpperCase()+' ---',colSpan:4,styles:{fontStyle:'bold',fillColor:[245,247,250],textColor:[136,150,168]}}]);
         cats[cat].forEach(({p,i})=>{
           let first=true;
@@ -1382,6 +1382,23 @@ async function loadMonths(){
   MONTHS=ALLMONTHS.filter(m=>m.status.toLowerCase()==='open');
 }
 // price in force today: New Price once its Effective From date has arrived, otherwise Last Price
+// Pete 9 Dec: glass listed in this order on the counts and the glass sheets (display only - Category in SharePoint is unchanged)
+const GLASS_GRPS=['Clear Glass','Optiwhite','Laminated','Low E','Solar Control','Silver Mirror','Coloured Silver Mirror','Coloured Glass','Satin','Reeded','Other Glass'];
+function glassGrp(name,cat){const n=String(name||'').toLowerCase(),c=String(cat||'').toLowerCase();
+  if(/lamin/.test(c)||/lami|stadip|optilam|optiphon|\b\d{1,2}\.\d\b/.test(n))return 'Laminated';
+  if(/mirrorview|optiview|visio|dream|clearsight|bright silver|silverstar/.test(n))return 'Other Glass';
+  if(/satin|matelux|satinovo|etch|frost/.test(n)||/satin/.test(c))return 'Satin';
+  if(/reeded|fluted|pattern/.test(n)||/pattern/.test(c))return 'Reeded';
+  if(/planitherm|\bks?\b|climaguard/.test(n))return 'Low E';
+  if(/stopsol|\bskn|cool-?lite|sunguard|suncool/.test(n)||/solar/.test(c))return 'Solar Control';
+  const col=/bronze|grey|gray|tint|blue|green|pink|gold|chrome|copper|black/.test(n);
+  if(/mirror|mirropane/.test(n)||/mirror/.test(c)||/\bsilver\b/.test(n))return col||/mirrorpane|mirropane/.test(n)?'Coloured Silver Mirror':'Silver Mirror';
+  if(/opti ?white|low ?iron|diamant|extra ?clear/.test(n)||/low iron/.test(c))return 'Optiwhite';
+  if(/low-?e/.test(c))return 'Low E';
+  if(col||/tint|coated/.test(c)||/lacobel|parsol|colou?r/.test(n))return 'Coloured Glass';
+  if(/clear|float/.test(n)||/clear/.test(c))return 'Clear Glass';
+  return 'Other Glass';}
+function glassGrpCmp(a,b){const x=GLASS_GRPS.indexOf(a),y=GLASS_GRPS.indexOf(b);return (x<0?99:x)-(y<0?99:y)||String(a).localeCompare(String(b));}
 function effPrice(last,newP,eff){const n=Number(newP);if(n>0&&eff&&Date.parse(eff)<=Date.now())return n;return Number(last)||0;}
 async function loadProducts(){
   const items=await gall(`/sites/${SITE}/lists/${LISTS.products}/items?$expand=fields&$top=999`);
@@ -1402,7 +1419,7 @@ async function loadProducts(){
       const sz=p.sizes.filter(s=>s[0]&&Number(s[1])>0);
       const labels=sz.map(s=>String(s[0]).replace(/\s*mm$/i,'').trim());
       gmap.set(key,{product:p.name,code:key,mm:(p.mm===null||p.mm===undefined||p.mm==='')?'':String(p.mm).replace(/\.0+$/,''),
-        category:p.cat,sizes:labels,sizeM2:sz.map(s=>Number(s[1])),nonStd:labels.join(',')!=='6000,2550,2250',rows:{},counts:{},wip:0});
+        category:p.cat,grp:glassGrp(p.name,p.cat),sizes:labels,sizeM2:sz.map(s=>Number(s[1])),nonStd:labels.join(',')!=='6000,2550,2250',rows:{},counts:{},wip:0});
     }
     if(p.sup&&SUPS.includes(p.sup))gmap.get(key).rows[p.sup]={price:p.price,pid:p.pid};
   });
@@ -3555,7 +3572,7 @@ function wkGlassPdf(name,day){
   const hd=[0,1,2].map(n=>{const c={};G.forEach(g=>{const l=g.sizes[n]&&g.sizes[n].label;if(l)c[l]=(c[l]||0)+1;});return Object.keys(c).sort((a,b)=>c[b]-c[a])[0]||'';});
   const grps={};G.forEach(g=>(grps[g.grp]=grps[g.grp]||[]).push(g));
   const body=[];
-  Object.keys(grps).sort().forEach(k=>{
+  Object.keys(grps).sort(glassGrpCmp).forEach(k=>{
     body.push([{content:String(k).toUpperCase(),colSpan:4,styles:{fontStyle:'bold',fillColor:[245,247,250],textColor:[136,150,168]}}]);
     grps[k].forEach(g=>{const v=WK.vals[g.key]||[];
       if(!counted(g)){body.push([{content:g.name,styles:{fillColor:[253,236,234]}},{content:'NOT COUNTED',colSpan:3,styles:{halign:'center',textColor:[192,57,43],fontStyle:'bold',fillColor:[253,236,234]}}]);return;}
@@ -3624,7 +3641,7 @@ async function wkStart(){
     const gmap=new Map();
     prods.filter(p=>p.active&&p.weekly&&p.type==='glass').sort((a,b)=>a.order-b.order||a.name.localeCompare(b.name)).forEach(p=>{
       const key=p.code||p.pid;
-      if(!gmap.has(key))gmap.set(key,{kind:'g',key,sec:'Glass',grp:p.cat,name:p.name,sizes:p.sizes,order:p.order});
+      if(!gmap.has(key))gmap.set(key,{kind:'g',key,sec:'Glass',grp:glassGrp(p.name,p.cat),name:p.name,sizes:p.sizes,order:p.order});
       const gi=gmap.get(key);if(p.reorder>(gi.ro||0))gi.ro=p.reorder;   // reorder point in m2 (any supplier's row)
     });
     gmap.forEach(v=>items.push(v));
@@ -3662,7 +3679,7 @@ function wkRender(){
   const grps={};
   WK.items.forEach((it,i)=>{if(it.sec!==WK.tab)return;if(f&&!it.name.toLowerCase().includes(f)&&!String(it.grp).toLowerCase().includes(f))return;(grps[it.grp]=grps[it.grp]||[]).push(i);});
   let h='';
-  Object.keys(grps).sort().forEach(g=>{
+  Object.keys(grps).sort(WK.tab==='Glass'?glassGrpCmp:undefined).forEach(g=>{
     h+=`<div class="cat-hdr">${esc(g)}</div><div class="w-list">`;
     grps[g].forEach(i=>{const it=WK.items[i],has=wkHas(it);
       if(it.kind==='g'){const v=WK.vals[it.key]||[];
@@ -5213,9 +5230,9 @@ function mnGlassPdf(name,month){
   const counted=i=>hasG(i)||!!GNONE[i],missed=GD.filter((p,i)=>!counted(i)).length;
   doc.setFontSize(8);doc.setTextColor(120,130,145);doc.text('Every glass type, all suppliers. Sheets per size.  - = checked, none in stock.  NOT COUNTED = not counted yet this month.',6,26);
   if(missed){doc.setTextColor(192,57,43);doc.setFont(undefined,'bold');doc.text(`${missed} glass type${missed===1?' has':'s have'} not been counted yet`,204,21,{align:'right'});doc.setFont(undefined,'normal');}
-  const cats={};GD.forEach((p,i)=>(cats[p.category||'Other']=cats[p.category||'Other']||[]).push(i));
+  const cats={};GD.forEach((p,i)=>{const k=p.grp||p.category||'Other';(cats[k]=cats[k]||[]).push(i);});
   const body=[];
-  Object.keys(cats).sort().forEach(k=>{
+  Object.keys(cats).sort(glassGrpCmp).forEach(k=>{
     body.push([{content:String(k).toUpperCase(),colSpan:5,styles:{fontStyle:'bold',fillColor:[245,247,250],textColor:[136,150,168]}}]);
     cats[k].forEach(i=>{const p=GD[i];
       if(!counted(i)){body.push([{content:p.product,styles:{fillColor:[253,236,234]}},{content:'NOT COUNTED',colSpan:4,styles:{halign:'center',textColor:[192,57,43],fontStyle:'bold',fillColor:[253,236,234]}}]);return;}
