@@ -251,6 +251,11 @@ body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--off);color:var
 .mode-card{box-shadow:0 1px 2px rgba(0,0,0,.2);}
 .mode-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(0,0,0,.35);}
 .count-only .office-group{display:none;}
+body:not(.floor-plus) .mode-card.cal{display:none!important;}
+@media(min-width:700px){.floor-plus .mode-cards.two{grid-template-columns:repeat(3,1fr)!important;}}
+.floor-plus .office-group{display:block!important;}
+.floor-plus .office-group .mode-card.po,.floor-plus .office-group .mode-card.report,.floor-plus .office-group .mode-gh{display:none!important;}
+.floor-plus .office-group .mode-cards{grid-template-columns:1fr!important;}
 @media(min-width:900px){
   .mode-screen{justify-content:flex-start;padding:56px 32px 32px;}
   .mode-screen h1{font-size:1.9rem;}
@@ -706,6 +711,9 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
     <div class="mode-card weekly" onclick="startMode('weekly')">
       <span class="ms-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M8.5 15l2.2 2.2 4.8-4.7"/></svg></span><span class="ms-txt"><span class="mode-title">Weekly Stock Check</span><span class="mode-desc">Quick weekly count &middot; glass sheets, PVB, EVA and shop floor items</span></span><span class="ms-go">&#8250;</span>
     </div>
+    <div class="mode-card cal" onclick="startDeliveries()">
+      <span class="ms-ic"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7h11v9H2zM13 10h4l4 3v3h-8z"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/></svg></span><span class="ms-txt"><span class="mode-title">Deliveries coming in</span><span class="mode-desc">What's due, and when</span></span><span class="ms-go">&#8250;</span>
+    </div>
   </div></div>
   <div class="mode-group office-group"><div class="mode-gh">Office</div>
   <div class="mode-cards three">
@@ -721,7 +729,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 9 Dec 2026 &middot; 13:20</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 9 Dec 2026 &middot; 14:45</div></div>
 </div>
 </div>
 
@@ -1320,7 +1328,7 @@ async function initAuth(){
     if(hm){sessionStorage.setItem('sgp-open-po',hm[1]);history.replaceState(null,'',location.pathname+location.search);if(account){startPO(hm[1]);return;}sessionStorage.setItem('sgp-start','po:'+hm[1]);pca.loginRedirect({scopes:SCOPES});return;}
     const op=sessionStorage.getItem('sgp-open-po');if(account&&op){sessionStorage.removeItem('sgp-start');startPO(op);return;}
     const st=sessionStorage.getItem('sgp-start');if(account&&st){sessionStorage.removeItem('sgp-start');
-      if(st==='report')startReport();else if(st==='weekly')wkStart();else if(st==='wks')wkSetup();else if(st==='dash')startDash();else if(st==='stock')startStockCheck();else if(st.startsWith('po'))startPO(st.split(':')[1]);else startMonthly();}
+      if(st==='report')startReport();else if(st==='weekly')wkStart();else if(st==='wks')wkSetup();else if(st==='dash')startDash();else if(st==='stock')startStockCheck();else if(st==='deliveries')startDeliveries();else if(st.startsWith('po'))startPO(st.split(':')[1]);else startMonthly();}
   }catch(e){console.error(e);}
 }
 function showAccount(){
@@ -1334,7 +1342,7 @@ async function getToken(scopes){
   if(scopes){try{return (await pca.acquireTokenSilent({scopes,account})).accessToken;}catch(e){if(window.__mailTok)return window.__mailTok;throw new Error('No permission to send email yet ('+(e.errorCode||e.message||'unknown')+'). Use the Test email button to fix it.');}}
   try{return (await pca.acquireTokenSilent({scopes:SCOPES,account})).accessToken;}
   catch(e){const vis=id=>{const el=document.getElementById(id);return el&&!el.classList.contains('hidden');};
-    sessionStorage.setItem('sgp-start',vis('weekly-app')?'weekly':vis('wks-app')?'wks':vis('dash-app')?((typeof DB2!=='undefined'&&DB2&&DB2.mode==='stock')?'stock':'dash'):vis('po-app')?'po':vis('report-app')?'report':'monthly');await pca.acquireTokenRedirect({scopes:SCOPES,account});throw new Error('redirecting');}
+    sessionStorage.setItem('sgp-start',vis('weekly-app')?'weekly':vis('wks-app')?'wks':vis('dash-app')?((typeof DB2!=='undefined'&&DB2&&DB2.mode==='stock')?'stock':'dash'):vis('po-app')?(document.body.classList.contains('count-only')?'deliveries':'po'):vis('report-app')?'report':'monthly');await pca.acquireTokenRedirect({scopes:SCOPES,account});throw new Error('redirecting');}
 }
 
 // ── Graph helpers ─────────────────────────────────────────────
@@ -2877,6 +2885,21 @@ async function poLetterhead(){
   catch(e){if(!confirm("The letterhead image (letterhead.png) couldn't be loaded. Make the PO without it?"))throw new Error('Stopped - letterhead missing');return null;}
 }
 
+// Kieron 9 Dec: the shop floor can see what's coming in (read only, no prices)
+async function startDeliveries(){
+  if(!cfgReady()){alert('The SharePoint connection has not been set up yet.');return;}
+  if(!pca){alert('Still loading - please try again in a moment.');return;}
+  if(!account){sessionStorage.setItem('sgp-start','deliveries');pca.loginRedirect({scopes:SCOPES});return;}
+  try{busy('Connecting to SharePoint...');await connect();
+    const lists=await gall(`/sites/${SITE}/lists?$select=id,displayName`);
+    for(const k of ['pos','polines']){const l=lists.find(x=>(x.displayName||'').trim().toLowerCase()===PO_LISTS[k].toLowerCase());
+      if(!l)throw new Error(`This login can't see the "${PO_LISTS[k]}" list yet. The office needs to give it Read access in SharePoint.`);
+      LISTS[k]=l.id;const cols=await gall(`/sites/${SITE}/lists/${l.id}/columns`);COLS[k]={};POCOLS[k]={};poPickCols(cols).forEach((c,d)=>{COLS[k][d]=c.name;POCOLS[k][d]=c;});}
+    busy('Loading deliveries...');const pos=await gall(`/sites/${SITE}/lists/${LISTS.pos}/items?$expand=fields&$top=999`);
+    POD.pos=pos.map(poMap).filter(p=>!/^draft$/i.test(p.status));POCAL.lines=null;POCAL.dept='';POCAL.y=null;POCAL.m=null;busy();await poCal();
+    const a=document.getElementById('po-app');if(a){const e=a.querySelector('.hd-eb'),t=a.querySelector('h1 span:last-child'),u=a.querySelector('.app-header .sub');if(e)e.textContent='Stock counts';if(t)t.textContent='Deliveries coming in';if(u)u.textContent='What\'s due in, and when';}}
+  catch(e){busy();if(e.message!=='redirecting')alert('Could not load the deliveries:\n\n'+e.message);}
+}
 // ── Deliveries calendar: approved/awaiting POs on their "goods required" date (replaces the glass orders calendar) ──
 let POCAL={y:null,m:null,dept:'Glass',lines:null};
 async function poCal(y,m){
@@ -2890,10 +2913,11 @@ async function poCal(y,m){
   const live=p=>!/^(rejected|cancelled)$/i.test(p.status)&&(!POCAL.dept||p.dept===POCAL.dept);
   const ymd=d=>{const x=new Date(d);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');};
   const byDay={};POD.pos.filter(p=>live(p)&&p.required).forEach(p=>{(byDay[ymd(p.required)]=byDay[ymd(p.required)]||[]).push(p);});
-  const sum=p=>(POCAL.lines[String(p.id)]||[]).sort((a,b)=>a.order-b.order).map(l=>{const g=poGlassParts(l);return g?`${g.packs} x ${g.name}${g.label!=='6000mm'?' '+g.label:''}`:`${wkNum(l.qty)} x ${l.desc}`;});
+  const sum=p=>(POCAL.lines[String(p.id)]||[]).sort((a,b)=>a.order-b.order).map(l=>{const g=poGlassParts(l);return g?`${g.packs} x ${g.name}${g.label!=='6000mm'?' '+g.label:''}`:/ - \d+(\.\d+)? rolls? x /.test(l.desc)?l.desc:`${wkNum(l.qty)} x ${l.desc}`;});
   const short=n=>String(n||'').replace(/^Pilkington.*$/i,'Pilks').replace(/^Saint[- ]Gobain.*$/i,'St Gobain');
+  const RO=document.body.classList.contains('count-only');
   const entry=p=>{const st=(p.label||p.status).toLowerCase(),cls=st==='awaiting approval'?'wait':/goods received|invoiced/.test(st)?'in':'ok';
-    return `<button type="button" class="pc-po ${cls}" onclick="poView('${p.id}')"><b>${esc(short(p.supplier))} ${esc(String(p.number||'').replace(/^SGP\s*/i,''))}</b>${p.time?` <span class="pc-time">${esc(p.time)}</span>`:''}
+    return `<button type="button" class="pc-po ${cls}"${RO?' style="cursor:default"':` onclick="poView('${p.id}')"`}><b>${esc(short(p.supplier))} ${esc(String(p.number||'').replace(/^SGP\s*/i,''))}</b>${p.time?` <span class="pc-time">${esc(p.time)}</span>`:''}
       <span>${sum(p).map(esc).join('<br>')||'&nbsp;'}</span>${cls==='wait'?'<i>Awaiting approval</i>':cls==='in'?'<i>&#10004; Received</i>':''}</button>`;};
   const first=new Date(y,m,1),start=new Date(y,m,1-((first.getDay()+6)%7)),title=first.toLocaleDateString('en-GB',{month:'long',year:'numeric'}),today=ymd(now);
   let cells='';
@@ -2902,12 +2926,12 @@ async function poCal(y,m){
     const k=ymd(d),we=d.getDay()===0||d.getDay()===6;
     cells+=`<div class="pc-day${d.getMonth()!==m?' out':''}${we?' we':''}${k===today?' today':''}"><div class="pc-n">${d.getDate()}</div>${(byDay[k]||[]).map(entry).join('')}</div>`;}
   const nodate=POD.pos.filter(p=>live(p)&&!p.required&&p.status.toLowerCase()==='approved'&&!/goods received|invoiced/i.test(p.label||'')).slice(0,12);
-  poShow(`<div class="po-top pc-top"><div class="po-tabs"><button type="button" class="po-tab" onclick="poHome('all')">&larr; Purchasing</button></div>
+  poShow(`<div class="po-top pc-top"><div class="po-tabs">${RO?'':`<button type="button" class="po-tab" onclick="poHome('all')">&larr; Purchasing</button>`}</div>
     <div class="pc-nav"><button type="button" class="po-btn" onclick="poCal(${y},${m-1})">&lsaquo;</button><h2>${title}</h2><button type="button" class="po-btn" onclick="poCal(${y},${m+1})">&rsaquo;</button>
       <button type="button" class="po-btn" onclick="POCAL.y=null;POCAL.m=null;poCal()">Today</button>
       <select class="po-in pc-dept" onchange="POCAL.dept=this.value;poCal(${y},${m})"><option value="">All departments</option>${depts.map(d=>`<option${d===POCAL.dept?' selected':''}>${esc(d)}</option>`).join('')}</select>
       <button type="button" class="po-btn" onclick="window.print()">Print</button></div></div>
-    <div class="pc-key"><span class="pc-po ok">Approved</span><span class="pc-po wait">Awaiting approval</span><span class="pc-po in">Received</span> <span class="po-sub">On the "goods required" date. Click an order to open it.</span></div>
+    <div class="pc-key"><span class="pc-po ok">Approved</span><span class="pc-po wait">Awaiting approval</span><span class="pc-po in">Received</span> <span class="po-sub">On the "goods required" date.${RO?'':' Click an order to open it.'}</span></div>
     <div class="pc-grid"><div class="pc-h">Mon</div><div class="pc-h">Tue</div><div class="pc-h">Wed</div><div class="pc-h">Thu</div><div class="pc-h">Fri</div><div class="pc-h we">Sat</div><div class="pc-h we">Sun</div>${cells}</div>
     ${nodate.length?`<div class="po-card pc-nodate"><h3>Approved, no delivery date set</h3>${nodate.map(entry).join('')}</div>`:''}`);
   document.getElementById('po-body').classList.add('pc-wide');
@@ -3450,11 +3474,12 @@ function dashSearch(q){
   const lim=cat&&q.length<2?400:40;
   if(!hits.length){el.innerHTML='<div class="db-empty">Nothing matches "'+esc(q||cat)+'"'+(cat&&q?' in '+esc(cat):'')+'.</div>';return;}
   const n=v=>Number(v).toLocaleString('en-GB',{maximumFractionDigits:2});
-  el.innerHTML=`<table class="po-tbl db-srch"><thead><tr><th>Item</th><th>In stock</th><th>Cost</th><th>Counted</th><th>Reorder at</th><th></th></tr></thead><tbody>`+hits.slice(0,lim).map(x=>{
+  const NC=typeof wkCountOnly==='function'&&wkCountOnly();
+  el.innerHTML=`<table class="po-tbl db-srch"><thead><tr><th>Item</th><th>In stock</th>${NC?'':'<th>Cost</th>'}<th>Counted</th><th>Reorder at</th><th></th></tr></thead><tbody>`+hits.slice(0,lim).map(x=>{
     const low=x.reorderN>0&&x.qty!==null&&x.qty<=x.reorderN,unit=x.u&&!/^each$/i.test(x.u)?' '+esc(x.u):'';
     return `<tr><td><b>${esc(x.name)}</b><div class="po-sub">${esc(x.glass?(x.held||[]).join(', ')+(x.heldNote?' ('+x.heldNote+')':''):x.supplier)}${x.cat?' &middot; '+esc(x.cat):''}</div></td>
       <td class="${low?'db-low':''}">${dashQty(x)}</td>
-      <td style="white-space:nowrap">${dashCost(x)}</td>
+      ${NC?'':`<td style="white-space:nowrap">${dashCost(x)}</td>`}
       <td style="white-space:nowrap">${x.src?esc(x.src)+'<div class="po-sub">'+wkDay(x.when)+(x.by?' &middot; '+esc(x.by):'')+'</div>':''}</td>
       <td>${x.reorderN>0?n(x.reorderN)+unit:'<span class="po-sub">-</span>'}</td>
       <td>${scCanOrder()?`<button type="button" class="po-btn" onclick="dashOrder('${esc(x.pid)}')">Order</button>`:''}</td></tr>`;}).join('')+`</tbody></table>${hits.length>lim?`<div class="po-hint">${hits.length-lim} more - type more of the name to narrow it down.</div>`:''}`;
@@ -3488,7 +3513,7 @@ const WK_NEED=['Item Description','Qty','Total m2','Size Detail','Counted By','C
 const WK_SEC_ORDER=['Glass','PVB','EVA','Shop Floor','A-Frames'];
 const WK_DRAFT='sgp-weekly-draft';
 let WK=null,WKLIST=null,WKSET={};
-const WK_GLASS_TO='_glass_sheet_to',WK_CONS_TO='_cons_sheet_to',WK_COUNTERS='_counters',WK_SALES='_sales',WK_SELFGLASS='_self_glass';
+const WK_GLASS_TO='_glass_sheet_to',WK_CONS_TO='_cons_sheet_to',WK_COUNTERS='_counters',WK_SALES='_sales',WK_SELFGLASS='_self_glass',WK_FLOOR='_floor_plus';
 // accounts that only count stock: they see Monthly and Weekly, not the office screens
 const COUNT_ONLY_ACCOUNTS=[];
 
@@ -3864,6 +3889,9 @@ function wksRender(){
   h+=`<div class="db-card"><div class="db-h"><h3>Sales sign-ins</h3></div><div class="po-sub">Anyone signing in with one of these accounts only sees <b>Stock check</b>, to look up what we have in stock and what it costs. Separate addresses with commas.</div>
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="wks-sto" class="po-in" style="flex:1;min-width:240px" value="${esc((WKSET[WK_SALES]||{}).val||'')}" placeholder="name@specialistglass.co.uk"${WKLIST?'':' disabled'}>
     <button type="button" class="po-btn pri" onclick="wksSaveTo('s')"${WKLIST?'':' disabled'}>Save</button></div></div>`;
+  h+=`<div class="db-card"><div class="db-h"><h3>Shop floor extras</h3></div><div class="po-sub">These sign-ins see the stock counts, plus <b>Stock check</b> (without costs) and <b>Deliveries coming in</b>. They can't raise POs or see prices. They need Read access to Purchase Orders and PO Line Items in SharePoint for the deliveries. Separate addresses with commas.</div>
+    <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="wks-fto" class="po-in" style="flex:1;min-width:240px" value="${esc((WKSET[WK_FLOOR]||{}).val||'')}" placeholder="name@specialistglass.co.uk"${WKLIST?'':' disabled'}>
+    <button type="button" class="po-btn pri" onclick="wksSaveTo('f')"${WKLIST?'':' disabled'}>Save</button></div></div>`;
   h+=`<div class="db-card"><div class="db-h"><h3>Glass orders without an approver</h3></div><div class="po-sub">When one of these people raises a PO where every item is glass, it doesn't go to an approver: the PDF is made straight away and emailed to them to send. Their other orders still need approving. Separate addresses with commas.</div>
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="wks-gto" class="po-in" style="flex:1;min-width:240px" value="${esc((WKSET[WK_SELFGLASS]||{}).val||'')}" placeholder="name@specialistglass.co.uk"${WKLIST?'':' disabled'}>
     <button type="button" class="po-btn pri" onclick="wksSaveTo('g')"${WKLIST?'':' disabled'}>Save</button></div></div>`;
@@ -4045,16 +4073,17 @@ async function wksImportApply(){
   }catch(e){busy();if(e.message!=='redirecting')alert('Could not save:\n\n'+e.message);}
 }
 async function wksSaveTo(which){
-  const G=which==='g',S=which==='s',K=which==='k',C=which==='c',KEY=G?WK_SELFGLASS:S?WK_SALES:K?WK_COUNTERS:C?WK_CONS_TO:WK_GLASS_TO,what=C?'consumables':'glass';
-  const raw=document.getElementById(G?'wks-gto':S?'wks-sto':K?'wks-kto':C?'wks-cto':'wks-to').value;
+  const G=which==='g',S=which==='s',K=which==='k',C=which==='c',F=which==='f',KEY=F?WK_FLOOR:G?WK_SELFGLASS:S?WK_SALES:K?WK_COUNTERS:C?WK_CONS_TO:WK_GLASS_TO,what=C?'consumables':'glass';
+  const raw=document.getElementById(F?'wks-fto':G?'wks-gto':S?'wks-sto':K?'wks-kto':C?'wks-cto':'wks-to').value;
   const list=raw.split(/[,;\s]+/).map(x=>x.trim()).filter(Boolean),bad=list.filter(x=>!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x));
   if(bad.length){alert('These don\'t look like email addresses:\n\n'+bad.join('\n'));return;}
   try{busy('Saving...');
-    await wkLoadRows();const f=wkKeyFields(KEY,G?'Settings: glass orders without an approver':S?'Settings: sales sign-ins (stock check only)':K?'Settings: counter sign-ins (stock counts only)':'Settings: who gets the weekly '+what+' sheet');poSet(f,'weekly','Size Detail',list.join(', '));
+    await wkLoadRows();const f=wkKeyFields(KEY,F?'Settings: shop floor extras (counts, stock check without costs, deliveries)':G?'Settings: glass orders without an approver':S?'Settings: sales sign-ins (stock check only)':K?'Settings: counter sign-ins (stock counts only)':'Settings: who gets the weekly '+what+' sheet');poSet(f,'weekly','Size Detail',list.join(', '));
     const ex=WKSET[KEY];
     if(ex)await gfetch(`/sites/${SITE}/lists/${WKLIST}/items/${ex.id}/fields`,{method:'PATCH',body:JSON.stringify(f)});
     else await gfetch(`/sites/${SITE}/lists/${WKLIST}/items`,{method:'POST',body:JSON.stringify({fields:f})});
     await wkLoadRows();busy();
+    if(F){try{localStorage.setItem('sgp-floor',list.join(','));}catch(e){}if(typeof wkApplyRole==='function')wkApplyRole();alert(list.length?'Saved. These sign-ins will see the stock counts, Stock check (no costs) and Deliveries coming in:\n\n'+list.join('\n'):'Saved. Nobody has the shop floor extras.');return;}
     if(G){alert(list.length?'Saved. Glass-only POs raised by these people won\'t need approving:\n\n'+list.join('\n'):'Saved. Every PO needs approving.');return;}
     if(S){try{localStorage.setItem('sgp-sales',list.join(','));}catch(e){}if(typeof wkApplyRole==='function')wkApplyRole();alert(list.length?'Saved. These sign-ins will only see Stock check:\n\n'+list.join('\n'):'Saved. No sales-only sign-ins.');return;}
     if(K){try{localStorage.setItem('sgp-counters',list.join(','));}catch(e){}alert(list.length?'Saved. These sign-ins will only see the stock counts:\n\n'+list.join('\n'):'Saved. Everyone will see everything.');return;}
@@ -4064,17 +4093,20 @@ async function wksSaveTo(which){
 // counting-only accounts see just Monthly and Weekly
 // Becks 25 Nov: the counter sign-ins are kept in the app's settings (Weekly check settings), not in the code
 function wkCounterList(){let ls=COUNT_ONLY_ACCOUNTS.slice();try{ls=ls.concat(String(localStorage.getItem('sgp-counters')||'').split(','));}catch(e){}return ls.map(a=>a.trim().toLowerCase()).filter(Boolean);}
-function wkCountOnly(){return !!(account&&wkCounterList().includes(String(account.username||'').toLowerCase()));}
+function wkFloorList(){let ls=[];try{ls=String(localStorage.getItem('sgp-floor')||'').split(',');}catch(e){}return ls.map(a=>a.trim().toLowerCase()).filter(Boolean);}
+function wkFloorPlus(){return !!(account&&wkFloorList().includes(String(account.username||'').toLowerCase()));}
+function wkCountOnly(){const u=String((account&&account.username)||'').toLowerCase();return !!(account&&(wkCounterList().includes(u)||wkFloorList().includes(u)));}
 let __wkRoleChecked=false;
 function wkSalesList(){let ls=[];try{ls=String(localStorage.getItem('sgp-sales')||'').split(',');}catch(e){}return ls.map(a=>a.trim().toLowerCase()).filter(Boolean);}
 function wkSalesOnly(){return !!(account&&wkSalesList().includes(String(account.username||'').toLowerCase()));}
-function wkApplyRole(){document.body.classList.toggle('count-only',wkCountOnly());document.body.classList.toggle('sales-only',wkSalesOnly()&&!wkCountOnly());
+function wkApplyRole(){document.body.classList.toggle('count-only',wkCountOnly());document.body.classList.toggle('floor-plus',wkFloorPlus());{const d=document.querySelector('.mode-card.dash .mode-desc');if(d)d.textContent=wkFloorPlus()?'What we have in stock':'What we have in stock, and what it costs';}document.body.classList.toggle('sales-only',wkSalesOnly()&&!wkCountOnly());
   if(account&&!__wkRoleChecked){__wkRoleChecked=true;   // refresh the list from SharePoint once per visit
     (async()=>{try{await connect();const lists=await gall(`/sites/${SITE}/lists?$select=id,displayName`);const l=lists.find(x=>(x.displayName||'').trim().toLowerCase()===WK_LIST.toLowerCase());if(!l)return;
       const its=await gall(`/sites/${SITE}/lists/${l.id}/items?$expand=fields&$top=999`);let val='';
       let sval='';its.forEach(it=>{const f=it.fields||{},t=String(f.Title||'');if(/\[_sales\]\s*$/.test(t)||/^settings: sales sign-ins/i.test(t)){const v=Object.entries(f).find(([k])=>/size.?detail/i.test(k));if(v)sval=String(v[1]||'');}});localStorage.setItem('sgp-sales',sval);
+      let fval='';its.forEach(it=>{const f=it.fields||{},t=String(f.Title||'');if(/\[_floor_plus\]\s*$/.test(t)||/^settings: shop floor extras/i.test(t)){const v=Object.entries(f).find(([k])=>/size.?detail/i.test(k));if(v)fval=String(v[1]||'');}});localStorage.setItem('sgp-floor',fval);
       its.forEach(it=>{const f=it.fields||{},t=String(f.Title||'');if(f.Title===WK_COUNTERS||/\[_counters\]\s*$/.test(t)||/^settings: counter sign-ins/i.test(t)||Object.values(f).includes(WK_COUNTERS)){const v=Object.entries(f).find(([k])=>/size.?detail/i.test(k));if(v)val=String(v[1]||'');}});
-      localStorage.setItem('sgp-counters',val);document.body.classList.toggle('count-only',wkCountOnly());document.body.classList.toggle('sales-only',wkSalesOnly()&&!wkCountOnly());}catch(e){}})();}}
+      localStorage.setItem('sgp-counters',val);document.body.classList.toggle('count-only',wkCountOnly());document.body.classList.toggle('floor-plus',wkFloorPlus());document.body.classList.toggle('sales-only',wkSalesOnly()&&!wkCountOnly());}catch(e){}})();}}
 
 
 // ═══════════════════════════════════════════════════════════════
@@ -5120,7 +5152,7 @@ async function startStockCheck(){
   if(!account){sessionStorage.setItem('sgp-start','stock');pca.loginRedirect({scopes:SCOPES});return;}
   try{
     busy('Connecting to SharePoint...');
-    let full=!(typeof wkSalesOnly==='function'&&wkSalesOnly());
+    let full=!(typeof wkSalesOnly==='function'&&wkSalesOnly())&&!(typeof wkCountOnly==='function'&&wkCountOnly());
     if(full){try{await poConnect();}catch(e){if(e.message==='redirecting')throw e;full=false;}}
     if(!full)await scConnectLight();
     busy('Looking up the stock...');
@@ -5157,10 +5189,10 @@ function scRender(){
       <div class="sc-box">${SC_ICON_SEARCH}<input id="db-q" class="sc-in" type="search" placeholder="e.g. 10mm clear, Opti White, Trosifol, Sentry 1530" oninput="dashSearch(this.value)" autocomplete="off"></div>
       <div class="sc-chips">${cats.map(c=>`<button type="button" class="sc-chip" onclick="scPick('${esc(c).replace(/'/g,"\\'")}')">${esc(c)}</button>`).join('')}</div>
       <div id="db-search-res" class="sc-res"><div class="sc-hint">Type at least two letters, or pick a group above.</div></div>
-      <div class="po-sub sc-foot">Stock is the newest count of each item${wl?`: weekly check ${wkDay(wl)}`:''}${DB2.latest?`${wl?',':':'} ${esc(DB2.latest.title)} month-end count`:''}. Costs are what we pay, per m&sup2; for glass, ex VAT. Glass sheet counts are full sheets in stock, not offcuts.</div>
+      <div class="po-sub sc-foot">Stock is the newest count of each item${wl?`: weekly check ${wkDay(wl)}`:''}${DB2.latest?`${wl?',':':'} ${esc(DB2.latest.title)} month-end count`:''}. ${typeof wkCountOnly==='function'&&wkCountOnly()?'':'Costs are what we pay, per m&sup2; for glass, ex VAT. '}Glass sheet counts are full sheets in stock, not offcuts.</div>
     </section>`;
   dashShow(h);
-  dashHead('Stock','Stock check','What we have in stock, and what it costs','goBack()',SC_ICON_SEARCH);
+  dashHead('Stock','Stock check',typeof wkCountOnly==='function'&&wkCountOnly()?'What we have in stock':'What we have in stock, and what it costs','goBack()',SC_ICON_SEARCH);
   setTimeout(()=>{const i=document.getElementById('db-q');if(i)i.focus();},50);
 }
 function scPick(c){DB2.cat=DB2.cat===c?'':c;document.querySelectorAll('.sc-chip').forEach(b=>b.classList.toggle('on',b.textContent===DB2.cat));
