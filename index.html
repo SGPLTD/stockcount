@@ -728,7 +728,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 10 Dec 2026 &middot; 14:05</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 10 Dec 2026 &middot; 15:00</div></div>
 </div>
 </div>
 
@@ -3918,6 +3918,9 @@ function wksRender(){
     <b>${esc(WK_LIST)}</b> (new list): Item Description, Size Detail, Counted By = <i>single line of text</i>; Qty, Total m2 = <i>Number</i>; Check Date = <i>Date</i>.</div>`;
   h+=`<div class="db-card"><div class="db-h"><h3>Update names and reorder points from a spreadsheet</h3></div><div class="po-actions" style="margin:4px 0 8px"><button type="button" class="po-btn pri" onclick="wksExport()">Download the current list (Excel)</button></div><div class="po-sub">Always start from a fresh download - it's built from SGP Products as it is right now. Fill in <b>New name</b>, <b>Reorder at</b> and <b>On which list</b> (Both, Monthly only, Weekly only or Remove), then pick the file here. Items are matched by their ID. You'll see every change before anything is saved.</div>
     <div style="margin-top:8px"><input type="file" id="wks-imp" accept=".xlsx,.xls,.csv" onchange="wksImport(this)"></div><div id="wks-imp-out"></div></div>`;
+  h+=`<div class="db-card"><div class="db-h"><h3>Add new items from a spreadsheet</h3></div><div class="po-sub">For new consumables (not glass): fill in the template, one item per row, then upload it. You'll see what will be added before anything is saved. Once added they can be picked on POs and, if you say so, counted at month end and on the weekly check.</div>
+    <div class="po-actions" style="margin:8px 0"><button type="button" class="po-btn" onclick="wksAddTemplate()">Download the template</button></div>
+    <div><input type="file" id="wks-add" accept=".xlsx,.xls,.csv" onchange="wksAddImport(this)"></div><div id="wks-add-out"></div></div>`;
   h+=`<div class="db-card"><div class="db-h"><h3>Glass sheet email</h3></div><div class="po-sub">When glass is counted, the sheet (every glass type, with a dash where there's none) is emailed to these people. Separate addresses with commas.</div>
     <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><input id="wks-to" class="po-in" style="flex:1;min-width:240px" value="${esc((WKSET[WK_GLASS_TO]||{}).val||'')}" placeholder="name@specialistglass.co.uk, name@specialistglass.co.uk"${WKLIST?'':' disabled'}>
     <button type="button" class="po-btn pri" onclick="wksSaveTo()"${WKLIST?'':' disabled'}>Save</button></div>${WKLIST?'':`<div class="po-hint">Create the ${esc(WK_LIST)} list first.</div>`}</div>`;
@@ -4096,6 +4099,62 @@ async function wksImport(inp){
       (unknown.length?`<div class="po-sub">${unknown.length} ID${unknown.length===1?'':'s'} in the file aren't in SGP Products and were ignored.</div>`:'')+
       `<div class="po-actions"><button type="button" class="po-btn pri" onclick="wksImportApply()"${nSave?'':' disabled'}>Save ${nSave} change${nSave===1?'':'s'} to SGP Products</button></div>`;
   }catch(e){out.innerHTML='<div class="po-warn">Couldn\'t read that file: '+esc(e.message)+'</div>';}
+}
+// Becks 10 Dec: add new consumables to SGP Products from a spreadsheet (e.g. a supplier's quote), instead of typing them into POs
+const WKADD_COLS=['Item Description','Category','Supplier','Supplier Code','Unit','Price','Currency','Month-end count (Yes/No)','Weekly check (Yes/No)','Reorder at','New supplier: contact name','New supplier: email'];
+let WKADD=null;
+function wksAddTemplate(){const ws=XLSX.utils.aoa_to_sheet([WKADD_COLS,['Example: Standard core drill for 18mm glass - VET DM18SSC','Systron','Stone & Glass Group','VET DM18SSC','Each',36.13,'GBP','Yes','Yes','','(only for a new supplier)','(only for a new supplier)']]);
+  ws['!cols']=WKADD_COLS.map((c,i)=>({wch:i===0?55:i>=10?28:18}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'New items');XLSX.writeFile(wb,'SGP new items template.xlsx');}
+async function wksAddImport(inp){
+  const out=document.getElementById('wks-add-out');WKADD=null;out.innerHTML='';const file=inp.files&&inp.files[0];if(!file)return;
+  try{const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});const aoa=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null,raw:true});
+    const hi=aoa.findIndex(r=>r&&r.some(c=>/^item description$/i.test(String(c||'').trim())));
+    if(hi<0){out.innerHTML='<div class="po-warn">Couldn\'t find the "Item Description" column. Use the template.</div>';return;}
+    const hd=aoa[hi].map(c=>String(c||'').trim().toLowerCase()),col=k=>hd.findIndex(c=>c.startsWith(k));
+    if(!LISTS.suppliers||!POCOLS.suppliers){busy('Loading suppliers...');try{await poConnect();}finally{busy();}}
+    const supItems=await gall(`/sites/${SITE}/lists/${LISTS.suppliers}/items?$expand=fields&$top=999`);
+    const supList=new Map(supItems.map(it=>[String(poGet(it,'suppliers','Supplier Name')||'').trim().toLowerCase(),String(poGet(it,'suppliers','Supplier Name')||'').trim()]).filter(x=>x[0]));
+    const C={contact:col('new supplier: contact'),email:col('new supplier: email'),name:col('item description'),cat:col('category'),sup:col('supplier'),code:col('supplier code'),unit:col('unit'),price:col('price'),cur:col('currency'),mon:col('month-end'),wk:col('weekly'),re:col('reorder')};
+    if(C.sup===C.code)C.sup=hd.findIndex(c=>c==='supplier'||c==='supplier name');
+    const yes=v=>/^(y|yes|true|1)$/i.test(String(v??'').trim());
+    const names=new Set(WKS.prods.map(p=>p.name.toLowerCase())),sups=new Set(WKS.prods.map(p=>p.sup.toLowerCase()).filter(Boolean)),cats=new Set(WKS.prods.map(p=>p.cat.toLowerCase()));
+    const rows=[],skip=[];
+    aoa.slice(hi+1).forEach(r=>{if(!r)return;const name=String(r[C.name]??'').trim();if(!name||/^example:/i.test(name))return;
+      const g=k=>C[k]>=0?r[C[k]]:null,price=Number(String(g('price')??'').replace(/[^0-9.]/g,''));
+      const row={name,cat:String(g('cat')??'').trim(),sup:String(g('sup')??'').trim(),code:String(g('code')??'').trim(),unit:String(g('unit')??'').trim()||'Each',price:price>0?price:null,
+        cur:String(g('cur')??'').trim().toUpperCase()||'GBP',contact:String(g('contact')??'').trim().replace(/^\(.*\)$/,''),email:String(g('email')??'').trim().replace(/^\(.*\)$/,''),mon:yes(g('mon')),wk:yes(g('wk')),re:g('re')===null||String(g('re')).trim()===''?null:Number(g('re'))};
+      if(names.has(name.toLowerCase())){skip.push(name+' (already in SGP Products)');return;}
+      if(!row.cat){skip.push(name+' (no category)');return;}
+      if(row.sup&&supList.has(row.sup.toLowerCase()))row.sup=supList.get(row.sup.toLowerCase());
+      row.newSup=!!row.sup&&!supList.has(row.sup.toLowerCase());row.newCat=!cats.has(row.cat.toLowerCase());names.add(name.toLowerCase());rows.push(row);});
+    WKADD=rows;
+    out.innerHTML=(rows.length?`<table class="po-tbl wks-tbl" style="margin-top:10px"><thead><tr><th>New item</th><th>Category</th><th>Supplier</th><th>Price</th><th>Counted</th></tr></thead><tbody>`+
+      rows.map(r=>`<tr><td><b>${esc(r.name)}</b>${r.code?`<div class="po-sub">${esc(r.code)}</div>`:''}</td><td>${esc(r.cat)}${r.newCat?'<div class="po-flag">New category</div>':''}</td><td>${esc(r.sup||'-')}${r.newSup?`<div class="po-flag">New supplier - will be added to the Suppliers list${r.email?' ('+esc(r.email)+')':''}</div>`:''}</td>
+        <td>${r.price!==null?poMoney(r.price,r.cur)+' / '+esc(r.unit.toLowerCase()):'<span class="po-flag">No price</span>'}</td><td>${[r.mon?'Month end':'',r.wk?'Weekly':''].filter(Boolean).join(' + ')||'PO only'}</td></tr>`).join('')+`</tbody></table>`:'<div class="po-sub" style="margin-top:8px">Nothing new to add.</div>')+
+      (skip.length?`<div class="po-warn">Left out: ${skip.map(esc).join('; ')}</div>`:'')+
+      (rows.length?`<div class="po-actions"><button type="button" class="po-btn pri" onclick="wksAddApply()">Add ${rows.length} item${rows.length===1?'':'s'} to SGP Products</button></div>`:'');
+  }catch(e){out.innerHTML='<div class="po-warn">Couldn\'t read that file: '+esc(e.message)+'</div>';}
+}
+async function wksAddApply(){
+  if(!WKADD||!WKADD.length)return;
+  let next=Math.max(0,...WKS.prods.map(p=>{const m=p.pid.match(/^CS-(\d+)$/i);return m?Number(m[1]):0;}))+1;
+  const lastOrder={};WKS.prods.forEach(p=>{const k=p.cat.toLowerCase();if(p.order<99999)lastOrder[k]=Math.max(lastOrder[k]||0,p.order);});
+  const reqs=WKADD.map(r=>{const pid='CS-'+String(next++).padStart(3,'0'),k=r.cat.toLowerCase(),f={},S=(d,v)=>poSet(f,'products',d,v);
+    lastOrder[k]=(lastOrder[k]||9000)+1;
+    S('Item Description',r.name);S('Product ID',pid);S('Item Code',pid);S('Stock Type','Consumable');S('Category',r.cat);if(r.sup)S('Supplier Name',r.sup);
+    if(r.code&&poCol('products','Supplier Code'))S('Supplier Code',r.code);S('Unit',r.unit);S('Price Basis','Per unit');if(r.price!==null)S('Last Price',r.price);S('Currency',r.cur);
+    S('Counted At Stocktake',r.mon?'Yes':'No');S('Orderable On PO','Yes');S('Active','Yes');S('Count Order',lastOrder[k]);
+    if(poCol('products','Weekly Check'))S('Weekly Check',r.wk);if(r.re!==null&&!isNaN(r.re)&&poCol('products','Reorder Point'))S('Reorder Point',r.re);
+    return{method:'POST',url:`/sites/${SITE}/lists/${LISTS.products}/items`,body:{fields:f},label:r.name};});
+  // new suppliers first, so they're there to pick on POs
+  const ns=new Map();WKADD.filter(r=>r.newSup).forEach(r=>{const k=r.sup.toLowerCase(),o=ns.get(k)||{name:r.sup,contact:'',email:'',cur:r.cur};if(!o.contact)o.contact=r.contact;if(!o.email)o.email=r.email;ns.set(k,o);});
+  const sreqs=[...ns.values()].map(o=>{const f={},S=(d,v)=>poSet(f,'suppliers',d,v);S('Supplier Name',o.name);if(o.contact)S('Contact Name',o.contact);if(o.email)S('Email',o.email);S('Currency',o.cur||'GBP');S('Active','Yes');
+    return{method:'POST',url:`/sites/${SITE}/lists/${LISTS.suppliers}/items`,body:{fields:f},label:'Supplier: '+o.name};});
+  reqs.unshift(...sreqs);
+  try{const fails=[];for(let k=0;k<reqs.length;k+=20){busy(`Adding ${Math.min(k+20,reqs.length)} of ${reqs.length}...`);await runBatch(reqs.slice(k,k+20),fails);}
+    busy();alert(fails.length?`${reqs.length-fails.length} added, ${fails.length} failed:\n\n${fails.slice(0,8).map(f=>'- '+f.r.label+': '+f.msg).join('\n')}`:`Done - ${reqs.length-sreqs.length} item${reqs.length-sreqs.length===1?'':'s'} added to SGP Products${sreqs.length?` and ${sreqs.length} new supplier${sreqs.length===1?'':'s'} to the Suppliers list`:''}. They're on POs now, and on the counts if you ticked them.`);
+    WKADD=null;await wkSetup();
+  }catch(e){busy();if(e.message!=='redirecting')alert('Could not save:\n\n'+e.message);}
 }
 async function wksImportApply(){
   if(!WKIMP||!WKIMP.length)return;
