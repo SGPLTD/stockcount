@@ -728,7 +728,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 10 Dec 2026 &middot; 12:30</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 10 Dec 2026 &middot; 14:05</div></div>
 </div>
 </div>
 
@@ -3483,6 +3483,13 @@ function dashStock(){
     if(!held.length&&ld&&ld.sup)held=[ld.sup];
     out.push({...main,...(c||{qty:null,when:0,src:''}),reorderN:r,u:'m²',glass:true,vprice:Object.fromEntries(vs.map(v=>[v.supplier,{p:v.price,c:v.cur}])),sups:[...new Set(vs.map(v=>v.supplier).filter(Boolean))],held:held.length?held:[main.supplier].filter(Boolean),heldNote:held.length&&!(c&&c.src==='Month-end')&&ld?'last delivery':''});
   });
+  // Becks 10 Dec: weekly-only items with no price (A-frames counted by size) take the price of the same size from a supplier - the cheapest if there's more than one
+  const sz=n=>(String(n||'').match(/\d{3,4}\s*x\s*\d{3,4}(\s*x\s*\d{3,4})?/i)||[''])[0].replace(/\s/g,'').toLowerCase();
+  // Becks 10 Dec: A-frames all come from DK Pallets (Cases For Industry is the back-up)
+  const SC_PREF={'a-frames':'dk pallets'},pref=y=>String(y.supplier||'').toLowerCase()===(SC_PREF[String(y.cat||'').toLowerCase()]||'#')?1:0;
+  out.forEach(x=>{if(x.glass||x.price>0)return;const k=sz(x.name);if(!k)return;
+    const sib=out.filter(y=>!y.glass&&y!==x&&y.cat===x.cat&&y.price>0&&sz(y.name)===k).sort((a,b)=>(pref(b)-pref(a))||(a.price-b.price))[0];
+    if(sib){x.price=sib.price;x.cur=sib.cur;x.basis=sib.basis;x.unit=sib.unit;x.supplier=(x.supplier?x.supplier+' \u00b7 ':'')+'price from '+sib.supplier;x.orderPid=sib.pid;}});
   return out;
 }
 function dashLow(){
@@ -3513,7 +3520,7 @@ function dashSearch(q){
       ${NC?'':`<td style="white-space:nowrap">${dashCost(x)}</td>`}
       <td style="white-space:nowrap">${x.src?esc(x.src)+'<div class="po-sub">'+wkDay(x.when)+(x.by?' &middot; '+esc(x.by):'')+'</div>':''}</td>
       <td>${x.reorderN>0?n(x.reorderN)+unit:'<span class="po-sub">-</span>'}</td>
-      <td>${scCanOrder()?`<button type="button" class="po-btn" onclick="dashOrder('${esc(x.pid)}')">Order</button>`:''}</td></tr>`;}).join('')+`</tbody></table>${hits.length>lim?`<div class="po-hint">${hits.length-lim} more - type more of the name to narrow it down.</div>`:''}`;
+      <td>${scCanOrder()?`<button type="button" class="po-btn" onclick="dashOrder('${esc(x.orderPid||x.pid)}')">Order</button>`:''}</td></tr>`;}).join('')+`</tbody></table>${hits.length>lim?`<div class="po-hint">${hits.length-lim} more - type more of the name to narrow it down.</div>`:''}`;
 }
 
 // Becks 24 Nov: the sales team want the cost next to the stock
