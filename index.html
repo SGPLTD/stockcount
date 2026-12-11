@@ -673,6 +673,16 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
 .hd-help{font:inherit;font-family:'Space Grotesk',sans-serif;font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:#C9C8D2;background:transparent;border:0;padding:5px 2px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:rgba(255,255,255,.3);}
 .hd-help:hover{color:#E2BB17;}
 @media (min-width:641px){.hd-top{max-width:calc(100% - 0px);}}
+.x-help-box{max-width:560px;max-height:88vh;overflow:auto;}
+.x-help-sec{border-bottom:1px solid #E4E3EA;padding:2px 0;}
+.x-help-sec summary{cursor:pointer;font-family:'Space Grotesk',sans-serif;font-weight:600;color:#0F223F;padding:10px 0;font-size:.98rem;}
+.x-help-sec[open] summary{color:#041CFF;}
+.x-help-sec ol,.x-help-sec ul{margin:0 0 10px;padding-left:22px;color:#1E2230;font-size:.92rem;line-height:1.5;}
+.x-help-sec li{margin-bottom:5px;}
+.x-help-note{font-size:.86rem;color:#5B6070;margin:0 0 10px;line-height:1.45;}
+.hd-btns{display:flex;gap:12px;align-items:center;flex-shrink:0;}
+.hd-btns .hd-help{white-space:nowrap;}
+#x-help{z-index:10050;}
 .x-new{position:fixed;inset:0;background:rgba(6,5,11,.55);display:flex;align-items:center;justify-content:center;z-index:9998;padding:18px;animation:msUp .3s ease-out both;}
 .x-new-box{background:#fff;max-width:460px;width:100%;padding:24px 24px 20px;border-top:4px solid #E2BB17;box-shadow:0 20px 50px rgba(6,5,11,.35);}
 .x-new-box h2{font-family:'Space Grotesk',sans-serif;font-size:1.3rem;margin:0 0 10px;color:#06050B;}
@@ -727,8 +737,8 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
     </div>
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
-  <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 10 Dec 2026 &middot; 15:00</div></div>
+  <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xHelp();return false"><b>How to use the app</b></a> &middot; <a href="#" onclick="xReport();return false">Report a problem</a></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 11 Dec 2026 &middot; 10:15</div></div>
 </div>
 </div>
 
@@ -737,7 +747,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
 <!-- ═══════════════════════════════════════════════════════ -->
 <div id="monthly-app" class="hidden">
 <div class="app-header">
-  <div class="hd-top"><div class="back-btn" onclick="goBack()">&#8592; Change count type</div><button type="button" class="hd-help" onclick="xReport()">Report a problem</button></div>
+  <div class="hd-top"><div class="back-btn" onclick="goBack()">&#8592; Change count type</div><span class="hd-btns"><button type="button" class="hd-help" onclick="xHelp()">How to</button><button type="button" class="hd-help" onclick="xReport()">Report a problem</button></span></div>
   <div class="hd-eb">Stock counts</div><h1><span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M8.5 10h7M8.5 14h7M8.5 18h4"/></svg></span><span>Monthly Stocktake</span></h1>
   <div class="sub">Enter your name, pick the month, then count glass and consumables</div>
 </div>
@@ -786,7 +796,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
 
 <div id="dash-app" class="hidden">
 <div class="app-header">
-  <div class="hd-top"><div class="back-btn" onclick="goBack()">&#8592; Back</div><button type="button" class="hd-help" onclick="xReport()">Report a problem</button></div>
+  <div class="hd-top"><div class="back-btn" onclick="goBack()">&#8592; Back</div><span class="hd-btns"><button type="button" class="hd-help" onclick="xHelp()">How to</button><button type="button" class="hd-help" onclick="xReport()">Report a problem</button></span></div>
   <div class="hd-eb">Office</div><h1><span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg></span><span>Dashboard</span></h1>
   <div class="sub">Stock &amp; purchasing at a glance</div>
 </div>
@@ -796,7 +806,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
 
 <div id="po-app" class="hidden">
 <div class="app-header">
-  <div class="hd-top"><div class="back-btn" onclick="goBack()">&#8592; Back</div><button type="button" class="hd-help" onclick="xReport()">Report a problem</button></div>
+  <div class="hd-top"><div class="back-btn" onclick="goBack()">&#8592; Back</div><span class="hd-btns"><button type="button" class="hd-help" onclick="xHelp()">How to</button><button type="button" class="hd-help" onclick="xReport()">Report a problem</button></span></div>
   <div class="hd-eb">Office</div><h1><span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2.2l2.3 11.2a1.5 1.5 0 0 0 1.5 1.2h8.2a1.5 1.5 0 0 0 1.5-1.1L20.5 8H6.1"/><circle cx="9.5" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></svg></span><span>Purchasing</span></h1>
   <div class="sub">Purchase orders, prices and deliveries</div>
 </div>
@@ -806,7 +816,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
 
 <div id="report-app" class="hidden">
 <div class="app-header">
-  <div class="hd-top"><div class="back-btn" onclick="goBack()">&#8592; Back</div><button type="button" class="hd-help" onclick="xReport()">Report a problem</button></div>
+  <div class="hd-top"><div class="back-btn" onclick="goBack()">&#8592; Back</div><span class="hd-btns"><button type="button" class="hd-help" onclick="xHelp()">How to</button><button type="button" class="hd-help" onclick="xReport()">Report a problem</button></span></div>
   <div class="hd-eb">Office</div><h1><span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg></span><span>Months &amp; Reports</span></h1>
   <div class="sub">The month-end stocktake, start to finish</div>
 </div>
@@ -882,7 +892,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
 <!-- ═══════════════════════════════════════════════════════ -->
 <div id="weekly-app" class="hidden">
 <div class="app-header">
-  <div class="hd-top"><div class="back-btn" onclick="goBack()">&#8592; Change count type</div><button type="button" class="hd-help" onclick="xReport()">Report a problem</button></div>
+  <div class="hd-top"><div class="back-btn" onclick="goBack()">&#8592; Change count type</div><span class="hd-btns"><button type="button" class="hd-help" onclick="xHelp()">How to</button><button type="button" class="hd-help" onclick="xReport()">Report a problem</button></span></div>
   <div class="hd-eb">Stock counts</div><h1><span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/><path d="M8.5 15l2.2 2.2 4.8-4.7"/></svg></span><span>Weekly Stock Check</span></h1>
   <div class="sub">Count what you can - it saves straight to SharePoint</div>
 </div>
@@ -926,7 +936,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
 
 <div id="wks-app" class="hidden">
 <div class="app-header">
-  <div class="hd-top"><div class="back-btn" onclick="goBack()">&#8592; Back</div><button type="button" class="hd-help" onclick="xReport()">Report a problem</button></div>
+  <div class="hd-top"><div class="back-btn" onclick="goBack()">&#8592; Back</div><span class="hd-btns"><button type="button" class="hd-help" onclick="xHelp()">How to</button><button type="button" class="hd-help" onclick="xReport()">Report a problem</button></span></div>
   <div class="hd-eb">Office</div><h1><span class="hd-ic"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></span><span>Weekly check settings</span></h1>
   <div class="sub">Office only</div>
 </div>
@@ -4830,6 +4840,7 @@ async function goClear(){
 // ═══════════════════════════════════════════════════════════════
 const X_LOW_TO='_low_to',X_SUM_TO='_summary_to',X_HELP_TO='_help_to';
 const X_WHATS_NEW=[
+  {v:'2026-12-11a',items:['New: a How to button at the top of every screen (and "How to use the app" on the start screen) with the steps for everything you use. Tap it if you get stuck.','Stuck on something it doesn\'t cover? Tap Report a problem.']},
   {v:'2026-12-07b',items:[
     'Approved POs can be amended: the changes go back to the approver, then a new PDF (rev 1, rev 2...) is made, and every change is kept in the PO\'s history',
     'Glass-only POs from the people set in Weekly check settings don\'t need an approver: the PDF comes straight to them',
@@ -4955,6 +4966,42 @@ function xOrder(pid){
   if(POD.suppliers.some(s=>s.name===p.supplier))poPickSupplier(p.supplier);else{poPickSupplier('__new');PF.supplier=p.supplier;}
   if(!PF.dept)PF.dept=poDeptName('Consumables');
   poAddLine('stock');poPickProduct(PF.lines.length-1,pid);
+}
+
+
+// ── how to: the team guides inside the app ──
+// who: f = shop floor (counters), p = Kieron (shop floor extras), s = sales, o = office
+const X_HELP=[
+ {t:'Get the app on your PC or phone',w:'fpso',sc:'',b:['Go to **sgpltd.github.io/stockcount** and sign in with your work Microsoft login.','**PC (Edge):** click **⋯** > **Apps** > **Install this site as an app**.','**PC (Chrome):** click **⋮** > **Cast, save and share** > **Install page as app**.','**Phone:** tap **Share** (iPhone) or **⋮** (Android) > **Add to Home Screen**.','Check the version at the bottom of the start screen. If it\'s old, close the app and open it again.']},
+ {t:'Weekly stock check',w:'fpo',sc:'weekly-app',n:1,b:['Tap **Weekly Stock Check** and put your name in.','Count each tab. Tap **None** on any glass we haven\'t got.','Tap **Save weekly check**. The glass and consumables sheets are emailed automatically.']},
+ {t:'Month-end count (29th to the 5th)',w:'fpo',sc:'monthly-app',n:1,b:['Tap **Monthly Stocktake**, put your name in and pick the month.','Count the glass under the right **supplier** and **sheet size**, then the consumables.','Tap **Submit to SharePoint**.'],x:['Double-check the sheet size. It makes a big difference to the figures.','Don\'t let two people count the same glass.']},
+ {t:'Booking a delivery in',w:'fpo',sc:'po-cal',n:1,b:['Tap **Deliveries coming in** and tap the order that\'s arrived.','Put in what came, and your name.','Tap **Save delivery**.'],x:['Only part of it came? Just put in what arrived. The rest stays on the list as still to come.']},
+ {t:'Checking stock',w:'pso',sc:'dash-app',n:1,b:['Tap **Stock check**.','Type what you\'re after, like "10mm clear", or tap a group like **Glass**.','You\'ll see how much we\'ve got and when it was counted.'],x:['It\'s the **last count**, not live stock. Check with the office before promising anything.','Costs are what we pay, not selling prices. Glass costs are the base price per m², **without** silver or energy surcharges or discounts.']},
+ {t:'Raising a PO',w:'o',sc:'po-app',n:1,b:['Tap **Purchasing** > **+ New PO**.','Pick the supplier, department and checker.','Add your items, then tap **Send for approval**.'],x:['Not finished? Tap **Save as draft** and pick it up later from **My drafts**.']},
+ {t:'Approving a PO',w:'o',sc:'',b:['Open the email, go to **Purchasing** > **Waiting for me**, and tap **Approve and send PO** or **Reject**.']},
+ {t:'Once a PO is approved',w:'o',sc:'',n:1,b:['Forward the PDF from your email to the supplier.','When it arrives, open the PO and tap **Record a delivery**. The shop floor may have done this already.']},
+ {t:'Ordered on a website',w:'o',sc:'',b:['Tap **+ Online order**, put in their order number, and save. It doesn\'t need approving.','Attach their order confirmation by dragging it onto the order.']},
+ {t:'Changing or cancelling a PO',w:'o',sc:'',b:['**Change it:** open the PO and tap **Amend this PO** (or **Change this order** for online orders).','**Cancel it:** tap **Cancel order**, give a reason, and let the supplier know.']},
+ {t:'Finding a PO',w:'o',sc:'',b:['Tap **Purchasing** > **All POs** and use the search box. Open a PO to see its lines, PDF and what\'s been delivered.']},
+ {t:'When an invoice comes in',w:'o',sc:'',n:1,b:['Find the PO and check the invoice against it.','Tap **Record an invoice** and put in what it covers.','Tap **Save invoice**.'],x:['**Glass invoices will be more than the PO.** Glass POs show the base £/m² only. The supplier adds silver and energy surcharges on the invoice.']},
+ {t:'Glass prices and surcharges',w:'o',sc:'',b:['**Glass prices** and the **Cheapest this month** note on a glass PO compare the **nett** price: base price plus silver and energy surcharges, less the supplier\'s payment discount.','The **price on the PO itself is the base £/m² only.** The supplier adds the surcharges on their invoice.']},
+ {t:'Month end (office)',w:'o',sc:'report-app',n:1,b:['Go to **Months & Reports** and check the counts look right.','Tap **Update prices from SGP Products**.','Tap **Download report**.','Tap **Finish the month**. This emails the accountant.']}
+];
+function xHelpWho(){const c=document.body.classList;if(c.contains('sales-only'))return 's';if(c.contains('count-only'))return c.contains('floor-plus')?'p':'f';return 'o';}
+function xHelpMd(s){return esc(s).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>');}
+function xHelp(){
+  const old=document.getElementById('x-help');if(old)old.remove();
+  const who=xHelpWho(),vis=id=>{const e=document.getElementById(id);return e&&!e.classList.contains('hidden');};
+  let here='';if(vis('po-app')){const pb=document.getElementById('po-body');here=(who!=='o'||(pb&&/Deliveries coming in|deliveries calendar/i.test(pb.textContent.slice(0,400))))?'po-cal':'po-app';}
+  else['weekly-app','monthly-app','dash-app','report-app'].forEach(i=>{if(!here&&vis(i))here=i;});
+  const secs=X_HELP.filter(h=>h.w.includes(who));
+  const sec=h=>{const L=h.n?'ol':'ul';return `<details class="x-help-sec"${h.sc&&h.sc===here?' open':''}><summary>${esc(h.t)}</summary><${L}>${h.b.map(i=>`<li>${xHelpMd(i)}</li>`).join('')}</${L}>${(h.x||[]).map(i=>`<p class="x-help-note">${xHelpMd(i)}</p>`).join('')}</details>`;};
+  const o=document.createElement('div');o.id='x-help';o.className='x-new';o.onclick=e=>{if(e.target===o)o.remove();};
+  o.innerHTML=`<div class="x-new-box x-help-box" role="dialog" aria-label="How to"><div class="hd-eb">Help</div><h2>How to use the app</h2>
+    <p class="x-help-note" style="margin-top:0">Tap a heading to open it.</p>${secs.map(sec).join('')}
+    <p class="x-help-note" style="margin-top:14px">Still stuck? Tap <b>Report a problem</b> or ask the office.</p>
+    <div class="po-actions" style="margin-top:12px"><button type="button" class="po-btn pri" onclick="document.getElementById('x-help').remove()">Close</button><button type="button" class="po-btn" onclick="document.getElementById('x-help').remove();xReport()">Report a problem</button></div></div>`;
+  document.body.appendChild(o);
 }
 
 // ── report a problem ──
