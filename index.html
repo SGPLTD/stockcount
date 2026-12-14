@@ -738,7 +738,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xHelp();return false"><b>How to use the app</b></a> &middot; <a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 11 Dec 2026 &middot; 10:15</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 14 Dec 2026 &middot; 10:30</div></div>
 </div>
 </div>
 
@@ -2178,7 +2178,7 @@ function buildPOPdf(jsPDF, po, letterhead) {
 
   // goods required + notes
   doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(...INK);
-  doc.text('Goods required: ' + (po.required ? fmtDate(po.required) : 'As soon as possible'), L, y);
+  doc.text('Goods required: ' + (po.required ? fmtDate(po.required) : 'As soon as possible') + (po.time ? ', ' + po.time : ''), L, y);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...GREY);
   doc.text('In the event this date cannot be met please contact the above upon receipt of order.', L, y + 5.5);
   y += 13;
@@ -2769,7 +2769,7 @@ async function poView(id){
     const h=`<div class="po-top"><button type="button" class="po-btn" onclick="poHome('${isChecker&&st==='awaiting approval'?'waiting':'mine'}')">&#8592; All POs</button></div>
     <div class="po-cols"><div>
       <div class="po-card"><div class="po-head"><div><h2>${esc(p.number)} &middot; ${esc(p.supplier)}</h2>${poPill(p.label||p.status)}
-        <div class="po-sub">Raised by ${esc(p.raisedBy)} &middot; ${esc(p.dept)} &middot; Goods required: ${p.required?poDate(p.required):'As soon as possible'}</div>
+        <div class="po-sub">Raised by ${esc(p.raisedBy)} &middot; ${esc(p.dept)} &middot; Goods required: ${p.required?poDate(p.required):'As soon as possible'}${p.time?', '+esc(p.time):''}</div>
         <div class="po-sub">${esc(p.contact)}${p.email?' &middot; '+esc(p.email):''}${p.yourRef?' &middot; Your ref. '+esc(p.yourRef):''}</div></div>
         <div class="po-big">${poMoney(p.total,p.cur)}<div class="po-sub">+ VAT</div></div></div>
         <table class="po-tbl"><thead><tr><th>Item</th><th>Qty</th><th>Each</th>${showR?'<th>Received</th><th>Invoiced</th>':''}<th class="r">Total</th></tr></thead><tbody>${rows}
@@ -2829,7 +2829,7 @@ async function poApproveCore(id,approverName,opt={}){
   const onl=opt.online?`ORDERED ONLINE${p.yourRef?' - supplier order no. '+p.yourRef:''}. Our record of the order - this copy is not sent to the supplier.\n\n`:'';
   const pdfNotes=onl+(rev?`AMENDED ORDER (revision ${rev}) - this replaces the previous version of ${p.number}${p.ordered?' sent on '+poDate(p.ordered):''}.`+(p.notes?'\n\n'+p.notes:''):p.notes);
   const pdfPo={number:label,amended:!!rev,date:p.submittedOn||now,supplier:p.supplier,contact:p.contact,email:p.email,yourRef:p.yourRef,raisedBy:am?am.byName:p.raisedBy,
-    department:p.dept,required:p.required,notes:pdfNotes,currency:p.cur,carriage:p.carriage,lines:lines.map(poPdfLine),approvedBy:approverName,approvedOn:now};
+    department:p.dept,required:p.required,time:p.time||'',notes:pdfNotes,currency:p.cur,carriage:p.carriage,lines:lines.map(poPdfLine),approvedBy:approverName,approvedOn:now};
   const lh=await poLetterhead();
   const doc=buildPOPdf(window.jspdf.jsPDF,pdfPo,lh);
   const buf=doc.output('arraybuffer');
@@ -3517,7 +3517,9 @@ function dashSearch(q){
   if(q.length<2&&!cat){el.innerHTML=DB2.mode==='stock'?'<div class="sc-hint">Type at least two letters, or pick a group above.</div>':'';return;}
   const words=q.length<2?[]:q.split(/\s+/);
   if(!DB2.stock)DB2.stock=dashStock();
-  const hits=DB2.stock.filter(x=>!cat||(cat==='Glass'?x.glass:(!x.glass&&x.cat===cat))).filter(x=>{const t=[x.name,x.supplier,x.cat,x.type,x.pid,x.code,...(x.sups||[])].join(' ').toLowerCase();return words.every(w=>t.includes(w));})
+  // Becks 11 Dec: a "No price" chip lists counted items with no price, so they can be fixed in SGP Products
+  const noPrice=x=>x.glass?(x.qty>0&&!(x.held||[]).some(s=>x.vprice&&x.vprice[s]&&x.vprice[s].p>0)):(!(x.price>0)&&(x.weekly||x.counted));
+  const hits=DB2.stock.filter(x=>!cat||(cat==='No price'?noPrice(x):cat==='Glass'?x.glass:(!x.glass&&x.cat===cat))).filter(x=>{const t=[x.name,x.supplier,x.cat,x.type,x.pid,x.code,...(x.sups||[])].join(' ').toLowerCase();return words.every(w=>t.includes(w));})
     .sort((a,b)=>(DB2.mode==='stock'?((b.qty>0)-(a.qty>0)):0)||(a.qty===null)-(b.qty===null)||a.name.localeCompare(b.name,'en',{numeric:true}));
   const lim=cat&&q.length<2?400:40;
   if(!hits.length){el.innerHTML='<div class="db-empty">Nothing matches "'+esc(q||cat)+'"'+(cat&&q?' in '+esc(cat):'')+'.</div>';return;}
@@ -5336,7 +5338,7 @@ function scRender(){
   const h=`<section class="db-card sc-card">
       <label class="sc-lab" for="db-q">What are you looking for?</label>
       <div class="sc-box">${SC_ICON_SEARCH}<input id="db-q" class="sc-in" type="search" placeholder="e.g. 10mm clear, Opti White, Trosifol, Sentry 1530" oninput="dashSearch(this.value)" autocomplete="off"></div>
-      <div class="sc-chips">${cats.map(c=>`<button type="button" class="sc-chip" onclick="scPick('${esc(c).replace(/'/g,"\\'")}')">${esc(c)}</button>`).join('')}</div>
+      <div class="sc-chips">${cats.map(c=>`<button type="button" class="sc-chip" onclick="scPick('${esc(c).replace(/'/g,"\\'")}')">${esc(c)}</button>`).join('')}${scCanOrder()?`<button type="button" class="sc-chip sc-chip-np" onclick="scPick('No price')">No price</button>`:''}</div>
       <div id="db-search-res" class="sc-res"><div class="sc-hint">Type at least two letters, or pick a group above.</div></div>
       <div class="po-sub sc-foot">Stock is the newest count of each item${wl?`: weekly check ${wkDay(wl)}`:''}${DB2.latest?`${wl?',':':'} ${esc(DB2.latest.title)} month-end count`:''}. ${typeof wkCountOnly==='function'&&wkCountOnly()?'':'Costs are what we pay, per m&sup2; for glass, ex VAT. '}Glass sheet counts are full sheets in stock, not offcuts.</div>
     </section>`;
@@ -5356,6 +5358,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .sc-chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px;}
 .sc-chip{font:inherit;font-size:.82rem;padding:6px 12px;border:1px solid #CBD2DC;background:#fff;cursor:pointer;color:#3A4556;}
 .sc-chip:hover{border-color:#06050B;color:#06050B;}
+.sc-chip-np{border-style:dashed;color:#B4232A;}
 .sc-chip.on{background:#06050B;border-color:#06050B;color:#fff;}
 .sc-res{margin-top:12px;min-height:60px;}
 .sc-hint{color:#5A6678;font-size:.9rem;padding:18px 0;}
