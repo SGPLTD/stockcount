@@ -739,7 +739,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xHelp();return false"><b>How to use the app</b></a> &middot; <a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 14 Dec 2026 &middot; 10:30</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 16 Dec 2026 &middot; 16:45</div></div>
 </div>
 </div>
 
@@ -2383,7 +2383,7 @@ function poHome(tab){
     <div class="po-top"><div class="po-tabs">${t('waiting','Waiting for me',waiting.length)}${t('mine','Raised by me')}${t('all','All POs')}${drafts.length?t('drafts','My drafts',drafts.length):''}</div>
     <div style="display:flex;gap:8px"><button type="button" class="po-btn" onclick="poTestMail()">Test email</button><button type="button" class="po-btn" onclick="poNew(true)" title="Already ordered on the supplier's website? Record it here - no approval needed">+ Online order</button><button type="button" class="po-btn pri" onclick="poNew()">+ New PO</button></div></div>`;
   if(tab==='drafts')h+=`<div class="po-list">`+drafts.map(p=>`<div class="po-row" style="display:flex;align-items:center;gap:10px"><button type="button" class="po-row" style="flex:1;border:0;padding:0;background:none" onclick="poDraftOpen('${p.id}')">
-      <div class="po-row-a"><b>Draft${p.draft&&p.draft.online?' online order':''}</b> &middot; ${esc(p.supplier||'(no supplier yet)')}<div class="po-sub">Saved ${poDate(p.submittedOn,true)}${p.dept?' &middot; '+esc(p.dept):''} &middot; ${(p.draft&&p.draft.lines||[]).length} item${(p.draft&&p.draft.lines||[]).length===1?'':'s'}</div></div>
+      <div class="po-row-a"><b>${p.seq?esc(p.number)+' &middot; ':''}Draft${p.draft&&p.draft.online?' online order':''}</b> &middot; ${esc(p.supplier||'(no supplier yet)')}<div class="po-sub">Saved ${poDate(p.submittedOn,true)}${p.dept?' &middot; '+esc(p.dept):''} &middot; ${(p.draft&&p.draft.lines||[]).length} item${(p.draft&&p.draft.lines||[]).length===1?'':'s'}</div></div>
       <div class="po-row-b"><b>${poMoney(p.total,p.cur)}</b><span class="po-pill wait">Draft</span></div></button><button type="button" class="po-btn" onclick="poDraftDel('${p.id}')">Delete</button></div>`).join('')+`</div>`;
   else if(!list.length)h+=`<div class="po-empty">${tab==='waiting'?'Nothing waiting for your approval.':'No purchase orders here yet.'}</div>`;
   else h+=(tab!=='waiting'?`<input id="po-q" class="po-in" type="search" style="margin:0 0 10px;max-width:520px" placeholder="Search: PO number, supplier, item, who raised it, their ref..." value="${esc(POQ||'')}" oninput="poFilter(this.value)"><div id="po-qn" class="po-sub" style="margin:-4px 0 8px"></div>`:'')+`<div class="po-list">`+list.map(p=>`<button type="button" class="po-row" data-id="${p.id}" onclick="poView('${p.id}')">
@@ -2459,7 +2459,7 @@ function poRenderNew(){
       <div class="po-l-tot"><label>Total</label><b id="pol${i}">${poMoney(poLineTotal(l),PF.cur)}</b></div>
       <button type="button" class="po-x" onclick="PF.lines.splice(${i},1);poRenderNew()" aria-label="Remove line ${i+1}">&times;</button></div>`;}).join('');
   const AM=PF.amend;
-  const h=`<div class="po-top"><h2>${AM?'Amend '+esc(AM.number):PF.online?'Record an online order':'New purchase order'}</h2><button type="button" class="po-btn" onclick="${AM?`poView('${AM.id}')`:PF.draftId?"poHome('drafts')":"poHome('mine')"}">Cancel</button></div>
+  const h=`<div class="po-top"><h2>${AM?'Amend '+esc(AM.number):PF.online?'Record an online order':'New purchase order'}${!AM&&PF.seq?' &middot; '+PO_PREFIX+PF.seq:''}</h2><button type="button" class="po-btn" onclick="${AM?`poView('${AM.id}')`:PF.draftId?"poHome('drafts')":"poHome('mine')"}">Cancel</button></div>
   ${PF.online&&!AM?`<div class="po-card po-hint" style="border-left:4px solid #2E9E5B">For something you've <b>already ordered on the supplier's website</b>. It's saved as ordered straight away: no approval needed. A PO PDF is made and saved for our records, but nothing is sent to the supplier. Add the items so deliveries can be checked off, and attach their order confirmation if you have it.</div>`:''}
   ${AM?`<div class="po-card po-hint" style="border-left:4px solid #E2BB17">Change what you need below. ${AM.online?'It\'s an online order, so it doesn\'t need approving: the changes are saved straight away and a new PDF is made for our records. If you\'ve changed the order on the supplier\'s website, attach their updated confirmation to the order afterwards.':AM.self?'As a glass-only order it doesn\'t need approving: the new PDF is made as soon as you save.':`It goes back to the approver, and the PO stays as it is until they approve the changes. Then a new PDF (${esc(AM.number)} rev ${AM.rev}) is made.`}</div>`:''}
   <div class="po-card">
@@ -2578,7 +2578,7 @@ async function poSubmit(){
       await gfetch(`/sites/${SITE}/lists/${LISTS.suppliers}/items`,{method:'POST',body:JSON.stringify({fields:f})});}
     else if((!ex.email&&PF.email)||(!ex.contact&&PF.contact)){const f={};if(!ex.email&&PF.email)poSet(f,'suppliers','Email',PF.email);if(!ex.contact&&PF.contact)poSet(f,'suppliers','Contact Name',PF.contact);
       await gfetch(`/sites/${SITE}/lists/${LISTS.suppliers}/items/${ex.itemId}/fields`,{method:'PATCH',body:JSON.stringify(f)});}
-    step='working out the PO number';let seq=await poNextSeq();step='saving the PO';
+    step='working out the PO number';let seq=PF.seq||await poNextSeq();step='saving the PO';
     const now=new Date().toISOString(),f={};
     const S=(d,v)=>poSet(f,'pos',d,v);
     S('PO Number',PO_PREFIX+seq);S('PO Seq',seq);S('Status',online?'Approved':'Awaiting approval');S('Department',PF.dept);S('Supplier Name',supName);S('Supplier Email',PF.email);
@@ -2590,7 +2590,7 @@ async function poSubmit(){
     const created=await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items`,{method:'POST',body:JSON.stringify({fields:f})});
     // two people sending at the same moment could get the same number - check and move on one if so
     const again=await gall(`/sites/${SITE}/lists/${LISTS.pos}/items?$expand=fields&$top=999`);
-    if(again.some(it=>it.id!==created.id&&Number(poGet(it,'pos','PO Seq'))===seq&&Number(it.id)<Number(created.id))){
+    if(again.some(it=>it.id!==created.id&&String(it.id)!==String(PF.draftId||'')&&Number(poGet(it,'pos','PO Seq'))===seq&&Number(it.id)<Number(created.id))){
       seq=Math.max(...again.map(it=>Number(poGet(it,'pos','PO Seq'))||0))+1;const g={};poSet(g,'pos','PO Number',PO_PREFIX+seq);poSet(g,'pos','PO Seq',seq);
       await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items/${created.id}/fields`,{method:'PATCH',body:JSON.stringify(g)});}
     busy('Saving the items...');step='saving the items';
@@ -3272,24 +3272,35 @@ async function poDraftSave(){
   const sc=poCol('pos','Status');
   if(sc&&poType(sc)==='choice'&&!sc.choice.allowTextEntry&&!(sc.choice.choices||[]).some(x=>/^draft$/i.test(x))){alert('To save drafts, add "Draft" to the choices of the Status column in the Purchase Orders list in SharePoint, then press Ctrl+F5.');return;}
   if(!poCol('pos','Pending Amendment')){alert('To save drafts, the Purchase Orders list needs the "Pending Amendment" column (Multiple lines of text).');return;}
+  // Becks 16 Dec: a draft gets its PO number straight away, so it can go on an online order as our reference
+  let newNum=false;
+  if(!PF.seq){try{busy('Getting a PO number...');PF.seq=await poNextSeq();newNum=true;}catch(e){busy();if(e.message!=='redirecting')alert('Could not get a PO number:\n\n'+e.message);return;}}
   const keep=JSON.parse(JSON.stringify(Object.assign({},PF,{files:[],selfList:null,draftId:null})));
   const total=Math.round(poTotals()*100)/100,f={},S=(d,v)=>poSet(f,'pos',d,v);
-  S('PO Number','Draft');S('Status','Draft');S('Supplier Name',String(PF.supplier||'').trim());if(PF.dept)S('Department',PF.dept);
+  S('PO Number',PO_PREFIX+PF.seq);S('PO Seq',PF.seq);S('Status','Draft');S('Supplier Name',String(PF.supplier||'').trim());if(PF.dept)S('Department',PF.dept);
   S('Raised By',me.name);S('Raised By Email',me.email);S('Order Total',total);S('Currency',PF.cur||'GBP');S('Submitted On',new Date().toISOString());
   S('Pending Amendment',JSON.stringify({draft:keep}));
   try{busy('Saving the draft...');
     if(PF.draftId)await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items/${PF.draftId}/fields`,{method:'PATCH',body:JSON.stringify(f)});
-    else await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items`,{method:'POST',body:JSON.stringify({fields:f})});
+    else{const created=await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items`,{method:'POST',body:JSON.stringify({fields:f})});
+      // two people at the same moment could get the same number - move on one if so
+      if(newNum){const again=await gall(`/sites/${SITE}/lists/${LISTS.pos}/items?$expand=fields&$top=999`);
+        if(again.some(it=>it.id!==created.id&&Number(poGet(it,'pos','PO Seq'))===PF.seq&&Number(it.id)<Number(created.id))){
+          PF.seq=Math.max(...again.map(it=>Number(poGet(it,'pos','PO Seq'))||0))+1;
+          const keep2=JSON.parse(JSON.stringify(Object.assign({},PF,{files:[],selfList:null,draftId:null})));const g={};
+          poSet(g,'pos','PO Number',PO_PREFIX+PF.seq);poSet(g,'pos','PO Seq',PF.seq);poSet(g,'pos','Pending Amendment',JSON.stringify({draft:keep2}));
+          await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items/${created.id}/fields`,{method:'PATCH',body:JSON.stringify(g)});}}}
+    const num=PO_PREFIX+PF.seq;
     const lost=(PF.files||[]).length;busy();PF=null;await poLoadAll();
-    alert('Saved as a draft. It\'s under "My drafts" in Purchasing.'+(lost?`\n\nThe ${lost} file${lost>1?'s aren\'t':' isn\'t'} kept with drafts - add ${lost>1?'them':'it'} again when you send it.`:''));
+    alert(`Saved as draft ${num}. It's under "My drafts" in Purchasing.\n\nThe number is kept for this order, so you can use ${num} as the reference on the supplier's website.`+(lost?`\n\nThe ${lost} file${lost>1?'s aren\'t':' isn\'t'} kept with drafts - add ${lost>1?'them':'it'} again when you send it.`:''));
     poHome('drafts');}
   catch(e){busy();if(e.message!=='redirecting')alert('Could not save the draft:\n\n'+e.message);}
 }
 function poDraftOpen(id){const d=(POD.drafts||[]).find(x=>String(x.id)===String(id));if(!d||!d.draft){alert('That draft could not be opened.');return;}
-  const me=poMe();PF=Object.assign(JSON.parse(JSON.stringify(d.draft)),{draftId:id,files:[],selfList:null,amend:null});
+  const me=poMe();PF=Object.assign(JSON.parse(JSON.stringify(d.draft)),{draftId:id,files:[],selfList:null,amend:null});if(!PF.seq&&d.seq)PF.seq=d.seq;
   if(!PF.online)poSelfList().then(l=>{if(PF&&!PF.online&&l.includes(me.email)){PF.selfList=l;if(document.getElementById('po-form'))poRenderNew();}}).catch(()=>{});
   poRenderNew();}
-async function poDraftDel(id){if(!confirm('Delete this draft? This can\'t be undone.'))return;
+async function poDraftDel(id){const dd=(POD.drafts||[]).find(x=>String(x.id)===String(id));if(!confirm('Delete this draft? This can\'t be undone.'+(dd&&dd.seq?`\n\n${dd.number} won't be used, so there'll be a gap in the PO numbers. Don't delete it if you've already used the number on an order.`:'')))return;
   try{busy('Deleting...');await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items/${id}`,{method:'DELETE'});busy();await poLoadAll();poHome('drafts');}
   catch(e){busy();if(e.message!=='redirecting')alert('Could not delete the draft:\n\n'+e.message);}}
 
@@ -4843,6 +4854,7 @@ async function goClear(){
 // ═══════════════════════════════════════════════════════════════
 const X_LOW_TO='_low_to',X_SUM_TO='_summary_to',X_HELP_TO='_help_to';
 const X_WHATS_NEW=[
+  {v:'2026-12-16a',items:['Drafts now get their PO number as soon as you save them, so you can put it on an online order as our reference. The order keeps that number when you send it.']},
   {v:'2026-12-11a',items:['New: a How to button at the top of every screen (and "How to use the app" on the start screen) with the steps for everything you use. Tap it if you get stuck.','Stuck on something it doesn\'t cover? Tap Report a problem.']},
   {v:'2026-12-07b',items:[
     'Approved POs can be amended: the changes go back to the approver, then a new PDF (rev 1, rev 2...) is made, and every change is kept in the PO\'s history',
@@ -4980,7 +4992,7 @@ const X_HELP=[
  {t:'Month-end count (29th to the 5th)',w:'fpo',sc:'monthly-app',n:1,b:['Tap **Monthly Stocktake**, put your name in and pick the month.','Count the glass under the right **supplier** and **sheet size**, then the consumables.','Tap **Submit to SharePoint**.'],x:['Double-check the sheet size. It makes a big difference to the figures.','Don\'t let two people count the same glass.']},
  {t:'Booking a delivery in',w:'fpo',sc:'po-cal',n:1,b:['Tap **Deliveries coming in** and tap the order that\'s arrived.','Put in what came, and your name.','Tap **Save delivery**.'],x:['Only part of it came? Just put in what arrived. The rest stays on the list as still to come.']},
  {t:'Checking stock',w:'pso',sc:'dash-app',n:1,b:['Tap **Stock check**.','Type what you\'re after, like "10mm clear", or tap a group like **Glass**.','You\'ll see how much we\'ve got and when it was counted.'],x:['It\'s the **last count**, not live stock. Check with the office before promising anything.','Costs are what we pay, not selling prices. Glass costs are the base price per m², **without** silver or energy surcharges or discounts.']},
- {t:'Raising a PO',w:'o',sc:'po-app',n:1,b:['Tap **Purchasing** > **+ New PO**.','Pick the supplier, department and checker.','Add your items, then tap **Send for approval**.'],x:['Not finished? Tap **Save as draft** and pick it up later from **My drafts**.']},
+ {t:'Raising a PO',w:'o',sc:'po-app',n:1,b:['Tap **Purchasing** > **+ New PO**.','Pick the supplier, department and checker.','Add your items, then tap **Send for approval**.'],x:['Not finished? Tap **Save as draft** and pick it up later from **My drafts**. A draft gets its PO number straight away, so you can use it as the reference on a supplier\'s website.']},
  {t:'Approving a PO',w:'o',sc:'',b:['Open the email, go to **Purchasing** > **Waiting for me**, and tap **Approve and send PO** or **Reject**.']},
  {t:'Once a PO is approved',w:'o',sc:'',n:1,b:['Forward the PDF from your email to the supplier.','When it arrives, open the PO and tap **Record a delivery**. The shop floor may have done this already.']},
  {t:'Ordered on a website',w:'o',sc:'',b:['Tap **+ Online order**, put in their order number, and save. It doesn\'t need approving.','Attach their order confirmation by dragging it onto the order.']},
