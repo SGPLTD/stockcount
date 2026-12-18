@@ -652,7 +652,7 @@ async function msStats(){
     await poConnect();
     var me=poMe(),its=await gall('/sites/'+SITE+'/lists/'+LISTS.pos+'/items?$expand=fields&$top=999');
     var pos=its.map(poMap).filter(function(p){return p.number;}),st=function(p){return p.status.toLowerCase();};
-    var waitMe=pos.filter(function(p){return st(p)==='awaiting approval'&&p.checkerEmail===me.email;}).length;
+    var waitMe=pos.filter(function(p){return st(p)==='awaiting approval'&&isMe(p.checkerEmail);}).length;
     var waitAll=pos.filter(function(p){return st(p)==='awaiting approval';}).length;
     var notDel=pos.filter(function(p){return st(p)==='approved'&&!poTruthy(p.goods);}).length;
     var month='';try{await loadMonths();var o=ALLMONTHS.filter(function(m){return m.status.toLowerCase()==='open';});month=o.length?o[0].title:'';}catch(e){if(e.message==='redirecting')throw e;}
@@ -738,7 +738,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xHelp();return false"><b>How to use the app</b></a> &middot; <a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 18 Dec 2026 &middot; 13:45</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 18 Dec 2026 &middot; 15:20</div></div>
 </div>
 </div>
 
@@ -2226,7 +2226,7 @@ const POCOLS={};          // list key -> lower display name -> full column defin
 let POD={pos:[],products:[],suppliers:[],checkers:[],ready:false};
 let PF=null;              // the PO being written
 
-function poMe(){return{name:(account&&(account.name||account.username))||'',email:String(account&&account.username||'').toLowerCase()};}
+function poMe(){return{name:(account&&(account.name||account.username))||'',email:String(account&&account.username||'').trim().toLowerCase()};}
 function poSym(c){return{GBP:'£',EUR:'€',USD:'$'}[c||'GBP']||'';}
 function poMoney(v,c){return poSym(c)+Number(v||0).toLocaleString('en-GB',{minimumFractionDigits:2,maximumFractionDigits:2});}
 function poDate(d,withTime){if(!d)return '';const x=new Date(d);return withTime?x.toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):x.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});}
@@ -2262,7 +2262,15 @@ function poPickCols(cols){
   if(title)m.forEach((c,d)=>{if(/^LinkTitle/i.test(c.name)||(c.readOnly&&!c.calculated&&/title/i.test(c.name)))m.set(d,Object.assign({},title,{displayName:c.displayName}));});
   return m;
 }
+// Becks 18 Dec: someone's login (UPN) can differ from the email address on the Checkers list or in settings
+// (an alias, or a stray space). Treat all of a person's own addresses as "me".
+let MYADDR=new Set(),MYADDR_P=null;
+function loadMyAddrs(){if(!MYADDR_P)MYADDR_P=(async()=>{try{const r=await gfetch('/me?$select=mail,userPrincipalName,proxyAddresses,otherMails',{scopes:['User.Read']});
+  [r.mail,r.userPrincipalName,...(r.otherMails||[]),...(r.proxyAddresses||[]).map(x=>String(x).replace(/^smtp:/i,''))].forEach(x=>{x=String(x||'').trim().toLowerCase();if(x)MYADDR.add(x);});}
+  catch(e){if(e.message==='redirecting')throw e;MYADDR_P=null;}})();return MYADDR_P;}
+function isMe(e){e=String(e||'').trim().toLowerCase();return !!e&&(e===poMe().email||MYADDR.has(e));}
 async function poConnect(){
+  await loadMyAddrs().catch(()=>{});
   await connect();
   const lists=await gall(`/sites/${SITE}/lists?$select=id,displayName`);
   const missing=[];
@@ -2322,8 +2330,8 @@ function poMap(it){
   return{id:it.id,number:String(g('PO Number')||'').trim(),seq:Number(g('PO Seq'))||0,status:base,label,dept:String(g('Department')||''),
     supplier:String(g('Supplier Name')||''),email:String(g('Supplier Email')||''),contact:String(g('Supplier Contact')||''),yourRef:String(g('Your Ref')||''),
     required:g('Date Required')||null,time:poCol('pos','Delivery Time')?String(g('Delivery Time')||'').trim():'',ordered:g('Date Ordered')||null,notes:String(g('Notes')||''),apNote:poCol('pos','Notes to Approver')?String(g('Notes to Approver')||''):'',total:Number(g('Order Total'))||0,
-    carriage:Number(g('Carriage'))||0,cur:String(g('Currency')||'GBP')||'GBP',raisedBy:String(g('Raised By')||''),raisedByEmail:String(g('Raised By Email')||'').toLowerCase(),
-    checkerName:String(g('Checker Name')||''),checkerEmail:String(g('Checker Email')||'').toLowerCase(),approvedBy:String(g('Approved By')||''),
+    carriage:Number(g('Carriage'))||0,cur:String(g('Currency')||'GBP')||'GBP',raisedBy:String(g('Raised By')||''),raisedByEmail:String(g('Raised By Email')||'').trim().toLowerCase(),
+    checkerName:String(g('Checker Name')||''),checkerEmail:String(g('Checker Email')||'').trim().toLowerCase(),approvedBy:String(g('Approved By')||''),
     submittedOn:g('Submitted On')||null,decidedOn:g('Decided On')||null,rejected:String(g('Rejected Reason')||''),pdf:String(g('PDF Link')||''),
     goods:(it.fields||{})[COLS.pos['goods received']],invoice:(it.fields||{})[COLS.pos['invoice received']],
     history:poCol('pos','Amendment History')?String(g('Amendment History')||''):'',pending:poCol('pos','Pending Amendment')?poParsePending(g('Pending Amendment')):null,
@@ -2365,7 +2373,7 @@ async function startPO(openId){
 function poPill(st){const s=st.toLowerCase();const c=s==='approved'?'ok':s==='goods received'||s==='part delivered'||s==='ordered online'?'ok':s==='invoiced'||s==='part invoiced'?'inv':s==='rejected'?'bad':s==='cancelled'?'off':'wait';return `<span class="po-pill ${c}">${esc(st)}</span>`;}
 function poHome(tab){
   const me=poMe();
-  const waiting=POD.pos.filter(p=>p.status.toLowerCase()==='awaiting approval'&&p.checkerEmail===me.email);
+  const waiting=POD.pos.filter(p=>p.status.toLowerCase()==='awaiting approval'&&isMe(p.checkerEmail));
   const mine=POD.pos.filter(p=>p.raisedByEmail===me.email);
   const drafts=(POD.drafts||[]).filter(p=>p.raisedByEmail===me.email);
   if(tab==='drafts'&&!drafts.length)tab='mine';
@@ -2408,7 +2416,7 @@ function poFilter(q){POQ=String(q||'');const words=POQ.toLowerCase().split(/\s+/
 // ── new PO ────────────────────────────────────────────────────
 function poNew(online){
   const me=poMe();
-  if(!online)poSelfList().then(l=>{if(PF&&!PF.online&&!PF.amend&&l.includes(me.email)){PF.selfList=l;if(document.getElementById('po-form'))poRenderNew();}}).catch(()=>{});
+  if(!online)poSelfList().then(l=>{if(PF&&!PF.online&&!PF.amend&&l.some(isMe)){PF.selfList=l;if(document.getElementById('po-form'))poRenderNew();}}).catch(()=>{});
   PF={online:!!online,files:[],supplier:'',isNew:false,contact:'',email:'',cur:'GBP',yourRef:'',dept:'',required:'',checker:(POD.checkers.find(c=>c.email.toLowerCase()!==me.email)||POD.checkers[0]||{}).email||'',notes:'',apNote:'',carriage:'',lines:[]};
   poRenderNew();
 }
@@ -2722,7 +2730,7 @@ async function poView(id){
     if(!p){busy();alert('That purchase order could not be found.');poHome('all');return;}
     const lines=await poLinesLive(p.id);busy();
     const me=poMe(),st=p.status.toLowerCase(),am=p.pending;
-    const isChecker=p.checkerEmail===me.email,isRaiser=p.raisedByEmail===me.email;
+    const isChecker=isMe(p.checkerEmail),isRaiser=isMe(p.raisedByEmail);
     const goods=lines.reduce((t,l)=>t+poLineTotal(l),0);
     const RC=!!poCol('pos','Deliveries and Invoices'),RT=poRecTotals(lines,p.rec),showR=RC&&(p.rec.ev||[]).length>0;
     const rows=RT.lines.map(l=>{const ch=l.list!==null&&Math.abs(l.price-l.list)>0.0005;
@@ -2792,7 +2800,7 @@ async function poDecide(id,approve){
   try{
     busy('Checking...');const p=await poFresh(id);
     if(!p||p.status.toLowerCase()!=='awaiting approval'){busy();alert('This PO has already been dealt with.');return poView(id);}
-    if(p.checkerEmail!==me.email){busy();alert('Only '+p.checkerName+' can approve this PO.');return;}
+    if(!isMe(p.checkerEmail)){busy();alert('Only '+p.checkerName+' can approve this PO.');return;}
     busy();
     const am=p.pending;
     if(!confirm(approve?(am?`Approve the changes to ${p.number} and send the new PDF (rev ${poRevCount(p)+1}) to ${am.byName}?`:`Approve ${p.number} and send the PDF to ${p.raisedBy}?`)
@@ -2994,7 +3002,7 @@ async function poSelfList(){
   return String((WKSET._self_glass||{}).val||'').split(/[,;\s]+/).map(x=>x.trim().toLowerCase()).filter(Boolean);
 }
 function poAllGlass(lines){return lines.length>0&&lines.every(l=>l.type==='stock'&&l.glass);}
-async function poSelfGlass(lines){const me=poMe();return poAllGlass(lines)&&(await poSelfList()).includes(String(me.email).toLowerCase());}
+async function poSelfGlass(lines){await loadMyAddrs().catch(()=>{});return poAllGlass(lines)&&(await poSelfList()).some(isMe);}
 
 // turn a saved PO line back into a line on the form
 function poLineToForm(l){
@@ -3237,7 +3245,7 @@ async function poAttAdd(id,files){files=[...(files||[])];if(!files.length)return
 }
 
 // ── Pete's glass orders: say on the form whether it needs approving ──
-function poSelfOK(){return !!(PF&&!PF.online&&!PF.amend&&PF.selfList&&PF.selfList.includes(poMe().email));}
+function poSelfOK(){return !!(PF&&!PF.online&&!PF.amend&&PF.selfList&&PF.selfList.some(isMe));}
 function poSelfNote(){if(!poSelfOK())return '';
   return poAllGlass(PF.lines)?`<div class="po-note" style="background:#E5F4E4;margin:0 0 6px;font-size:13px">Glass-only order: <b>no approval needed</b>. The PDF comes straight to you.</div>`
     :`<div class="po-note" style="background:#FBF3D2;margin:0 0 6px;font-size:13px">Only orders where every line is glass (picked as a stock item, in packs) skip approval. ${PF.lines.length?'This one has other items, so it goes to the checker.':''}</div>`;}
@@ -3297,7 +3305,7 @@ async function poDraftSave(){
 }
 function poDraftOpen(id){const d=(POD.drafts||[]).find(x=>String(x.id)===String(id));if(!d||!d.draft){alert('That draft could not be opened.');return;}
   const me=poMe();PF=Object.assign(JSON.parse(JSON.stringify(d.draft)),{draftId:id,files:[],selfList:null,amend:null});if(!PF.seq&&d.seq)PF.seq=d.seq;
-  if(!PF.online)poSelfList().then(l=>{if(PF&&!PF.online&&l.includes(me.email)){PF.selfList=l;if(document.getElementById('po-form'))poRenderNew();}}).catch(()=>{});
+  if(!PF.online)poSelfList().then(l=>{if(PF&&!PF.online&&l.some(isMe)){PF.selfList=l;if(document.getElementById('po-form'))poRenderNew();}}).catch(()=>{});
   poRenderNew();}
 async function poDraftDel(id){const dd=(POD.drafts||[]).find(x=>String(x.id)===String(id));if(!confirm('Delete this draft? This can\'t be undone.'+(dd&&dd.seq?`\n\n${dd.number} won't be used, so there'll be a gap in the PO numbers. Don't delete it if you've already used the number on an order.`:'')))return;
   try{busy('Deleting...');await gfetch(`/sites/${SITE}/lists/${LISTS.pos}/items/${id}`,{method:'DELETE'});busy();await poLoadAll();poHome('drafts');}
@@ -3400,7 +3408,7 @@ function dashRender(){
   const pos=POD.pos.filter(p=>p.number&&p.seq);
   const st=p=>p.status.toLowerCase();
   const waiting=pos.filter(p=>st(p)==='awaiting approval');
-  const waitingMe=waiting.filter(p=>p.checkerEmail===me.email);
+  const waitingMe=waiting.filter(p=>isMe(p.checkerEmail));
   const awaitingGoods=pos.filter(p=>st(p)==='approved'&&!poTruthy(p.goods));
   const awaitingInv=pos.filter(p=>st(p)==='approved'&&poTruthy(p.goods)&&!poTruthy(p.invoice));
   const thisMonth=pos.filter(p=>st(p)==='approved'&&p.decidedOn&&new Date(p.decidedOn).getMonth()===now.getMonth()&&new Date(p.decidedOn).getFullYear()===now.getFullYear());
