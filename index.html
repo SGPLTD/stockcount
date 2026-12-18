@@ -738,7 +738,7 @@ async function msGo(tab){await startPO();try{if(!document.getElementById('po-app
   </div></div>
   <div class="ms-foot"><div id="sp-account" class="sp-account"></div>
   <div class="sp-account" style="margin-top:4px"><a href="#" onclick="xHelp();return false"><b>How to use the app</b></a> &middot; <a href="#" onclick="xReport();return false">Report a problem</a></div>
-  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 16 Dec 2026 &middot; 16:45</div></div>
+  <div class="sp-account" style="margin-top:4px;opacity:.7">Version 18 Dec 2026 &middot; 13:45</div></div>
 </div>
 </div>
 
@@ -4316,21 +4316,21 @@ async function gpStart(){
   catch(e){busy();if(e.message!=='redirecting')alert('Could not load glass prices:\n\n'+e.message);}
 }
 // Becks 26 Nov: "Show prices as at" a future date - scheduled prices (New Price / Effective From) take over from their date
-function gpFut(code,k){if(!GP.asOf||GP.edit)return false;const r=GP.rows.find(x=>x.code===code),x=r&&r.sups[k];return !!(x&&x.next&&new Date(x.next.from)<=new Date(GP.asOf+'T23:59:59'));}
-function gpVal(code,k,f){const p=GP.pending[code+'|'+k];if(p&&p[f]!==undefined)return p[f];const r=GP.rows.find(x=>x.code===code);const x=r&&r.sups[k];if(!x)return '';
+function gpFut(code,k){if(!GP.asOf||GP.edit||GP.past)return false;const r=GP.rows.find(x=>x.code===code),x=r&&r.sups[k];return !!(x&&x.next&&new Date(x.next.from)<=new Date(GP.asOf+'T23:59:59'));}
+function gpVal(code,k,f){if(GP.past&&!GP.edit){const v=(GP.pastVals||{})[code+'|'+k];return v?v[f]:'';}const p=GP.pending[code+'|'+k];if(p&&p[f]!==undefined)return p[f];const r=GP.rows.find(x=>x.code===code);const x=r&&r.sups[k];if(!x)return '';
   if(gpFut(code,k)){if(f==='price')return x.next.price;if(f==='silver'&&x.next.silver!==null)return x.next.silver;}
   return x[f];}
 function gpFutDates(){const m={};GP.rows.forEach(r=>Object.entries(r.sups||{}).forEach(([k,x])=>{if(x&&x.next&&x.next.from){const d=String(x.next.from).slice(0,10);(m[d]=m[d]||new Set()).add(k);}}));
   Object.entries(GP.sup||{}).forEach(([k,x])=>{if(x&&x.nextE&&x.nextE.from){const d=String(x.nextE.from).slice(0,10);(m[d]=m[d]||new Set()).add(k);}});
   return Object.keys(m).sort().map(d=>({d,sups:[...m[d]]}));}
-function gpOther(code,o){const p=GP.pending[code+'|O:'+o.itemId];return{price:p&&p.price!==undefined?p.price:o.price};}
+function gpOther(code,o){if(GP.past&&!GP.edit){const v=(GP.pastVals||{})[code+'|O:'+o.itemId];return{price:v?v.price:''};}const p=GP.pending[code+'|O:'+o.itemId];return{price:p&&p.price!==undefined?p.price:o.price};}
 function gpSetOther(code,itemId,v){const r=GP.rows.find(x=>x.code===code),o=r&&r.others.find(x=>String(x.itemId)===String(itemId));if(!o)return;
   v=String(v).trim().replace(/[£,]/g,'');const key=code+'|O:'+itemId;
   if(v===''||Number(v)===Number(o.price))delete GP.pending[key];else GP.pending[key]={price:Number(v)};
   const b=[...document.querySelectorAll('#po-body .po-btn.pri')].pop(),np=Object.keys(GP.pending).length;if(b){b.disabled=!np;b.textContent=`Save ${np||''} change${np===1?'':'s'}`;}}
 function gpSupVal(k,f){const p=GP.pending['SUP|'+k];if(p&&p[f]!==undefined)return p[f];return GP.sup[k][f];}
-function gpSupFut(k){const x=GP.sup[k];return !!(GP.asOf&&!GP.edit&&x&&x.nextE&&new Date(x.nextE.from)<=new Date(GP.asOf+'T23:59:59'));}
-function gpSupNow(k){return{disc:gpSupVal(k,'disc'),energy:gpSupFut(k)?GP.sup[k].nextE.val:gpSupVal(k,'energy'),note:gpSupVal(k,'note'),list:gpSupVal(k,'list')};}
+function gpSupFut(k){const x=GP.sup[k];return !!(!GP.past&&GP.asOf&&!GP.edit&&x&&x.nextE&&new Date(x.nextE.from)<=new Date(GP.asOf+'T23:59:59'));}
+function gpSupNow(k){if(GP.past&&!GP.edit&&GP.pastSup)return GP.pastSup[k];return{disc:gpSupVal(k,'disc'),energy:gpSupFut(k)?GP.sup[k].nextE.val:gpSupVal(k,'energy'),note:gpSupVal(k,'note'),list:gpSupVal(k,'list')};}
 function gpRender(){
   const ed=GP.edit,gbp=v=>v===null||v===undefined||v===''?'':'£'+Number(v).toFixed(2);
   const supNow={};GP_SUPS.forEach(k=>supNow[k]=gpSupNow(k));
@@ -4355,7 +4355,7 @@ function gpRender(){
         const P=parts[k],pend=GP.pending[r.code+'|'+k],best=min!==null&&nett[k]===min&&vals.length>1,g=' gp-s'+ki;   // Becks 25 Nov: each supplier's colour runs down its columns, like her sheet
         const id=`${r.code}-${GP_SUFFIX[k]}`;
         const priceCell=ed?`<td class="gp-c gp-first${g}${pend?' gp-pend':''}"><input class="gp-in" inputmode="decimal" placeholder="-" value="${esc(gpVal(r.code,k,'price')||'')}" oninput="gpSet('${r.code}','${k}','price',this.value)">${r.sups[k]&&r.sups[k].next?`<div class="gp-next">£${Number(r.sups[k].next.price).toFixed(2)}${r.sups[k].next.silver!==null&&r.sups[k].next.silver!==Number(r.sups[k].silver)?'<br>+£'+Number(r.sups[k].next.silver).toFixed(2)+' silver':''}<br>from ${new Date(r.sups[k].next.from).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</div>`:''}</td>`
-          :`<td class="gp-c gp-first gp-price${g}${gpFut(r.code,k)?' gp-fut':''}">${money(P&&P.price)}${r.sups[k]&&r.sups[k].next&&!gpFut(r.code,k)?`<div class="gp-next">£${Number(r.sups[k].next.price).toFixed(2)}${r.sups[k].next.silver!==null&&r.sups[k].next.silver!==Number(r.sups[k].silver)?'<br>+£'+Number(r.sups[k].next.silver).toFixed(2)+' silver':''}<br>from ${new Date(r.sups[k].next.from).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</div>`:''}</td>`;
+          :`<td class="gp-c gp-first gp-price${g}${gpFut(r.code,k)?' gp-fut':''}">${money(P&&P.price)}${!GP.past&&r.sups[k]&&r.sups[k].next&&!gpFut(r.code,k)?`<div class="gp-next">£${Number(r.sups[k].next.price).toFixed(2)}${r.sups[k].next.silver!==null&&r.sups[k].next.silver!==Number(r.sups[k].silver)?'<br>+£'+Number(r.sups[k].next.silver).toFixed(2)+' silver':''}<br>from ${new Date(r.sups[k].next.from).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</div>`:''}</td>`;
         const silCell=ed?`<td class="gp-c${g}${pend?' gp-pend':''}"><input class="gp-in gp-sil" inputmode="decimal" placeholder="-" value="${Number(gpVal(r.code,k,'silver'))?esc(gpVal(r.code,k,'silver')):''}" oninput="gpSet('${r.code}','${k}','silver',this.value)"></td>`
           :`<td class="gp-c${g}">${money(P&&P.silver)}</td>`;
         return priceCell+silCell+`<td class="gp-c gp-sq${g}" id="gpq-${id}">${money(P&&P.sq)}</td><td class="gp-c${g}${disc(k)?'':' gp-fin'+(best?' gp-best':'')}" id="gpe-${id}">${money(P&&P.inc)}</td>`+
@@ -4374,15 +4374,16 @@ function gpRender(){
       <label>Energy surcharge £/kg<input class="gp-in" inputmode="decimal" value="${esc(s.energy)}" oninput="gpSetSup('${k}','energy',this.value)"></label>
       <label>Energy note<input class="gp-in gp-note" value="${esc(s.note)}" placeholder="e.g. Email 28.10.26" oninput="gpSetSup('${k}','note',this.value)"></label>
       ${poCol('suppliers','Price List')?`<label>Price list<input class="gp-in gp-note" value="${esc(s.list||'')}" placeholder="e.g. Price list 11.05.2026" oninput="gpSetSup('${k}','list',this.value)"></label>`:''}</div>`
-      :`<div class="gp-sup" style="border-top:5px solid ${GP_COL[k]}"><b style="color:${GP_COL[k]}">${esc(k)}</b><div class="gp-sub">Payment discount: <b>${+(gpDisc(s.disc)*100).toFixed(2)}%</b></div><div class="gp-sub">Energy surcharge: <b${gpSupFut(k)?' style="color:#B45309"':''}>£${Number(s.energy).toFixed(3)}/kg</b>${s.note?' ('+esc(s.note)+')':''}${GP.sup[k].nextE&&!gpSupFut(k)?`<div class="gp-next">£${Number(GP.sup[k].nextE.val).toFixed(3)}/kg from ${new Date(GP.sup[k].nextE.from).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</div>`:''}</div>${s.list?`<div class="gp-sub">${esc(s.list)}</div>`:''}</div>`;}).join('');
+      :`<div class="gp-sup" style="border-top:5px solid ${GP_COL[k]}"><b style="color:${GP_COL[k]}">${esc(k)}</b><div class="gp-sub">Payment discount: <b>${+(gpDisc(s.disc)*100).toFixed(2)}%</b></div><div class="gp-sub">Energy surcharge: <b${gpSupFut(k)?' style="color:#B45309"':''}>£${Number(s.energy).toFixed(3)}/kg</b>${s.note?' ('+esc(s.note)+')':''}${!GP.past&&GP.sup[k].nextE&&!gpSupFut(k)?`<div class="gp-next">£${Number(GP.sup[k].nextE.val).toFixed(3)}/kg from ${new Date(GP.sup[k].nextE.from).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</div>`:''}</div>${s.list?`<div class="gp-sub">${esc(s.list)}</div>`:''}</div>`;}).join('');
   const nPend=Object.keys(GP.pending).length;
   const top=Object.entries(wins).sort((a,b)=>b[1]-a[1])[0];
   poShow(`<div class="po-top"><div class="po-tabs"><button type="button" class="po-tab" onclick="poHome('all')">&larr; Purchasing</button></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">${ed?`<label class="gp-eff">New prices effective from <input type="date" class="po-in" value="${esc(GP.eff||'')}" onchange="GP.eff=this.value" oninput="GP.eff=this.value"><span class="gp-sub">Blank = straight away</span></label><button type="button" class="po-btn" onclick="GP.edit=false;GP.pending={};GP.newRows=[];gpRender()">Cancel</button><button type="button" class="po-btn pri" onclick="gpSave()"${nPend?'':' disabled'}>Save ${nPend||''} change${nPend===1?'':'s'}</button>`
       :`${(()=>{const fd=gpFutDates();if(!fd.length&&!GP.asOf)return '';const fmt=d=>new Date(d).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-        return `<label class="gp-eff">Show prices as at <select class="po-in" onchange="GP.asOf=this.value;gpRender()"><option value="">Today</option>${fd.map(x=>`<option value="${x.d}"${GP.asOf===x.d?' selected':''}>${fmt(x.d)} (${x.sups.map(esc).join(', ')})</option>`).join('')}</select></label>`;})()}<button type="button" class="po-btn" onclick="gtOpen()">Add glass, sizes or suppliers</button><button type="button" class="po-btn" onclick="GP.asOf='';gpRender();gpSnapshot()">Save this month to Teams</button><button type="button" class="po-btn pri" onclick="GP.edit=true;GP.asOf='';gpRender()">Update prices</button>`}</div></div>
+        return `<label class="gp-eff">Show prices as at <select class="po-in" onchange="GP.asOf=this.value;GP.past=null;gpRender()"><option value="">Today</option>${fd.map(x=>`<option value="${x.d}"${GP.asOf===x.d?' selected':''}>${fmt(x.d)} (${x.sups.map(esc).join(', ')})</option>`).join('')}</select></label>`;})()}<label class="gp-eff">Past rates on <input type="date" class="po-in" max="${new Date().toISOString().slice(0,10)}" value="${esc(GP.past||'')}" onchange="gpPastPick(this.value)"></label>${GP.past?`<button type="button" class="po-btn" onclick="gpPastPick('')">Back to today</button>`:''}<button type="button" class="po-btn" onclick="gtOpen()">Add glass, sizes or suppliers</button><button type="button" class="po-btn" onclick="GP.asOf='';GP.past=null;gpRender();gpSnapshot()">Save this month to Teams</button><button type="button" class="po-btn pri" onclick="GP.edit=true;GP.asOf='';GP.past=null;gpRender()">Update prices</button>`}</div></div>
     ${GP.missing.length?`<div class="po-warn">To save surcharges and discounts, add these columns in SharePoint: ${GP.missing.map(esc).join(', ')}. Prices still work without them.</div>`:''}
-    <div class="po-card"><div class="db-h"><h2>Glass prices &middot; ${GP.asOf&&!ed?'as at '+new Date(GP.asOf).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+' <span style="font-size:.8rem;color:#B45309">(future prices in orange)</span>':new Date().toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</h2>${top&&top[1]?`<span class="po-sub">Cheapest overall: <b>${esc(top[0])}</b></span>`:''}</div>
+    <div class="po-card"><div class="db-h"><h2>Glass prices &middot; ${GP.past&&!ed?'rates on '+new Date(GP.past).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):GP.asOf&&!ed?'as at '+new Date(GP.asOf).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})+' <span style="font-size:.8rem;color:#B45309">(future prices in orange)</span>':new Date().toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</h2>${top&&top[1]?`<span class="po-sub">Cheapest overall: <b>${esc(top[0])}</b></span>`:''}</div>
+      ${GP.past&&!ed?`<div class="po-warn" style="background:#EEF1FF;border-color:#041CFF">Past rates: what was in the app on this date, from SharePoint's change history. Nothing can be changed here. ${GP.histFrom&&isFinite(GP.histFrom)?`The history starts on ${new Date(GP.histFrom).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}. For anything before that, use the price lists in Teams.`:''}</div>`:''}
       <div class="po-sub" style="margin-bottom:10px">Nett price per m² after silver surcharge, energy surcharge (thickness &times; 2.5kg &times; £/kg) and payment discount. Cheapest in green.${ed?' Type a price into an empty box to add that supplier for that glass.':''}</div>
       <div class="gp-sups">${supHead}</div></div>
     <div class="po-card"><input class="po-in" type="search" placeholder="Search, e.g. 6mm, satin, lami" value="${esc(GP.q||'')}" oninput="GP.q=this.value;clearTimeout(window.__gpq);window.__gpq=setTimeout(gpRender,250)" style="margin-bottom:10px">
@@ -4459,6 +4460,50 @@ async function gpSave(){
   }catch(e){busy();if(e.message!=='redirecting')alert('Could not save:\n\n'+e.message);}
 }
 // month snapshot for the history: the same layout and formulas as the monthly comparison sheet
+
+// ── Becks 18 Dec: past rates, so accounts can check an old invoice. Read from SharePoint's version history
+//    of SGP Products (price, silver) and Suppliers (energy, discount) - nothing extra to keep up to date ──
+async function gpVersions(listId,itemId){
+  const base=`/sites/${SITE}/lists/${listId}/items/${itemId}/versions`;
+  let vs;try{vs=await gall(base+'?$expand=fields&$top=200');}catch(e){if(e.message==='redirecting')throw e;vs=await gall(base);}
+  // some tenants leave the fields off the list - fetch each version on its own
+  for(const v of vs)if(!v.fields){try{const one=await gfetch(`${base}/${encodeURIComponent(v.id)}?$expand=fields`);v.fields=one.fields||{};}catch(e){if(e.message==='redirecting')throw e;v.fields={};}}
+  return vs.map(v=>({when:Date.parse(v.lastModifiedDateTime),fields:v.fields||{}})).filter(v=>v.when).sort((a,b)=>a.when-b.when);
+}
+async function gpPastLoad(){
+  if(GP.vers)return;
+  const jobs=[];GP.rows.forEach(r=>{Object.values(r.sups||{}).forEach(x=>x&&x.itemId&&jobs.push(['products',x.itemId]));(r.others||[]).forEach(o=>o.itemId&&jobs.push(['products',o.itemId]));});
+  GP_SUPS.forEach(k=>{if(GP.sup[k]&&GP.sup[k].itemId)jobs.push(['suppliers',GP.sup[k].itemId]);});
+  const vers={};let done=0,i=0;
+  const work=async()=>{while(i<jobs.length){const [k,id]=jobs[i++];vers[k+'|'+id]=await gpVersions(LISTS[k],id);done++;if(done%10===0)busy(`Loading the price history... ${done} of ${jobs.length}`);}};
+  await Promise.all([1,2,3,4,5,6].map(work));
+  GP.vers=vers;GP.histFrom=Math.min(...Object.values(vers).map(v=>v.length?v[0].when:Infinity));
+}
+function gpAt(k,id,end){const v=(GP.vers||{})[k+'|'+id]||[];let hit=null;for(const x of v){if(x.when<=end)hit=x;else break;}return hit;}
+function gpPastCalc(){
+  const end=new Date(GP.past+'T23:59:59').getTime(),vals={},sup={};
+  const pv=(k,d,ver)=>{const c=poCol(k,d);return c?ver.fields[c.name]:undefined;};
+  const due=ef=>ef&&Date.parse(ef)<=end;
+  const prod=id=>{const v=gpAt('products',id,end);if(!v)return null;
+    const np=Number(pv('products','New Price',v)),ef=pv('products','Effective From',v),ns=pv('products','New Silver Surcharge',v);
+    const on=np>0&&due(ef);
+    return{price:on?np:Number(pv('products','Last Price',v))||0,silver:on&&ns!==null&&ns!==undefined&&ns!==''?Number(ns)||0:Number(pv('products','Silver Surcharge',v))||0};};
+  GP.rows.forEach(r=>{GP_SUPS.forEach(k=>{const x=r.sups[k];vals[r.code+'|'+k]=x?prod(x.itemId):null;});(r.others||[]).forEach(o=>{vals[r.code+'|O:'+o.itemId]=prod(o.itemId);});});
+  GP_SUPS.forEach(k=>{const id=GP.sup[k]&&GP.sup[k].itemId,v=id&&gpAt('suppliers',id,end);
+    if(!v){sup[k]={disc:0,energy:0,note:'',list:''};return;}
+    const ne=pv('suppliers','New Energy Surcharge per kg',v),ef=pv('suppliers','Energy Effective From',v);
+    sup[k]={disc:Number(pv('suppliers','Payment Discount %',v))||0,energy:ne!==null&&ne!==undefined&&ne!==''&&due(ef)?Number(ne)||0:Number(pv('suppliers','Energy Surcharge per kg',v))||0,
+      note:String(pv('suppliers','Surcharge Note',v)||''),list:String(pv('suppliers','Price List',v)||'')};});
+  GP.pastVals=vals;GP.pastSup=sup;
+}
+async function gpPastPick(d){
+  if(!d){GP.past=null;return gpRender();}
+  if(new Date(d+'T00:00:00')>new Date()){alert('Pick a date in the past. For prices coming up, use "Show prices as at".');return gpRender();}
+  try{busy('Loading the price history...');await gpPastLoad();busy();
+    GP.past=d;GP.asOf='';gpPastCalc();gpRender();}
+  catch(e){busy();if(e.message!=='redirecting')alert('Could not load the price history:\n\n'+e.message+'\n\nThe price lists saved in Teams (Stock & Purchasing > Price lists) have the older rates too.');}
+}
+
 async function gpSnapshot(){
   try{
     const month=new Date().toLocaleDateString('en-GB',{month:'long',year:'numeric'}),wb=new ExcelJS.Workbook(),ws=wb.addWorksheet(month.split(' ')[0]);
@@ -4853,6 +4898,7 @@ async function goClear(){
 // ═══════════════════════════════════════════════════════════════
 const X_LOW_TO='_low_to',X_SUM_TO='_summary_to',X_HELP_TO='_help_to';
 const X_WHATS_NEW=[
+  {v:'2026-12-18a',items:['Glass prices: pick a date in "Past rates on" to see the rates, surcharges and discounts as they were on that day. Handy for checking an old invoice.']},
   {v:'2026-12-16a',items:['Drafts now get their PO number as soon as you save them, so you can put it on an online order as our reference. The order keeps that number when you send it.']},
   {v:'2026-12-11a',items:['New: a How to button at the top of every screen (and "How to use the app" on the start screen) with the steps for everything you use. Tap it if you get stuck.','Stuck on something it doesn\'t cover? Tap Report a problem.']},
   {v:'2026-12-07b',items:[
